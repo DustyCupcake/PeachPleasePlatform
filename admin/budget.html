@@ -1,0 +1,218 @@
+---
+layout: none
+title: Budget - JamHouse Admin
+access: general
+---
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Budget - JamHouse Admin</title>
+  <meta name="access" content="general">
+  <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/admin.css">
+  <link rel="stylesheet" href="/assets/css/ag-dark.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <style>
+    #budget-grid { height: 500px; }
+    .no-menu .ag-header-cell-menu-button { display: none !important; }
+    .ag-theme-alpine-dark .ag-header-cell-menu-button { display: none !important; }
+    .panel-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }
+    .panel-header h2 { margin: 0; }
+    .fullscreen-btn { background: none; border: 1px solid #2a2a2a; border-radius: 6px; color: #888; padding: 4px 10px; cursor: pointer; font-size: 0.8rem; font-family: 'Inter', sans-serif; }
+    .fullscreen-btn:hover { color: #e0e0e0; border-color: #e8a84c; }
+    .panel.fullscreen {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      margin: 0;
+      border-radius: 0;
+      overflow-y: auto;
+      background: #0a0a0a;
+    }
+    .panel.fullscreen #budget-grid { height: calc(100vh - 160px); }
+    .add-bar { display: flex; gap: 0.75rem; margin-bottom: 1rem; align-items: center; flex-wrap: wrap; }
+    .add-bar select, .add-bar input { padding: 0.45rem 0.75rem; background: #0a0a0a; border: 1px solid #2a2a2a; border-radius: 6px; color: #e0e0e0; font-size: 0.85rem; }
+    .add-bar input { flex: 1; min-width: 120px; }
+    .add-bar button { padding: 0.45rem 1rem; background: #e8a84c; color: #0a0a0a; border: none; border-radius: 6px; font-family: 'Space Grotesk', sans-serif; font-weight: 600; cursor: pointer; font-size: 0.85rem; }
+    .add-bar button:hover { opacity: 0.9; }
+    .add-bar .msg { font-size: 0.8rem; color: #888; }
+    .filter-row { display: flex; gap: 0.75rem; align-items: center; margin-bottom: 1rem; }
+    .filter-row select { padding: 0.45rem 0.75rem; background: #0a0a0a; border: 1px solid #2a2a2a; border-radius: 6px; color: #e0e0e0; font-size: 0.85rem; }
+    .filter-row .count { color: #888; font-size: 0.85rem; margin-left: auto; }
+    .request-row { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
+    .request-row:last-child { border-bottom: none; }
+    .request-status { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.75rem; font-weight: 600; }
+    .status-pending { background: rgba(232,168,76,0.15); color: var(--accent); }
+    .status-approved { background: rgba(76,175,80,0.15); color: #4caf50; }
+    .status-rejected { background: rgba(244,67,54,0.1); color: #f44336; }
+    .modal-overlay.active { display: flex !important; }
+    .row-discuss { background: rgba(255,152,0,0.08) !important; }
+    .row-discuss td, .ag-theme-alpine-dark .row-discuss .ag-cell { background: rgba(255,152,0,0.08) !important; }
+    .budget-detail-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 300; justify-content: center; align-items: center; }
+    .budget-detail-overlay.active { display: flex; }
+    .budget-detail-modal { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; max-width: 400px; width: 90%; max-height: 85vh; overflow-y: auto; padding: 20px; }
+    .budget-detail-modal h2 { font-family: var(--heading); color: var(--accent); margin: 0 0 14px; font-size: 1.05rem; display: flex; justify-content: space-between; align-items: center; }
+    .budget-detail-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
+    .budget-detail-row:last-child { border-bottom: none; }
+    .budget-detail-row .label { color: var(--text-muted); }
+    .budget-detail-row .value { color: var(--text); font-weight: 500; text-align: right; max-width: 60%; word-break: break-word; }
+    #mobile-add-btn { display: none; padding: 0.4rem 0.9rem; background: var(--accent); border: none; border-radius: 6px; color: var(--bg); font-family: var(--heading); font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+    @media (max-width: 480px) {
+      #add-bar { display: none !important; }
+      #mobile-add-btn { display: inline-block; }
+    }
+    @media (max-width: 600px) {
+      .add-bar { flex-direction: column; }
+      .add-bar input, .add-bar select { width: 100% !important; min-width: 0 !important; max-width: none !important; }
+      .add-bar button { width: 100%; }
+      #budget-grid { height: 400px; }
+      .filter-row { flex-wrap: wrap; }
+      .request-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<nav class="sidebar"></nav>
+<div class="main">
+  <div class="page-header">
+    <h1><span class="icon">&#9733;</span> Budget</h1>
+    <div class="subtitle">Budget tracking by category</div>
+  </div>
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-label">Event Budget</div>
+      <div class="stat-number" id="stat-event-budget">-</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Total Budgeted</div>
+      <div class="stat-number" id="stat-budgeted">-</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Total Spent</div>
+      <div class="stat-number" id="stat-spent" style="color:#4caf50;">-</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Committed (Fees Paid)</div>
+      <div class="stat-number" id="stat-committed" style="color:#42a5f5;">-</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Remaining</div>
+      <div class="stat-number" id="stat-remaining" style="color:#ff9800;">-</div>
+    </div>
+  </div>
+  <div class="charts-2col" style="display:grid;grid-template-columns:2fr 3fr;gap:20px;margin-bottom:20px;">
+    <div class="panel">
+      <h2>Budget Distribution</h2>
+      <div style="height:300px;display:flex;justify-content:center;"><canvas id="budget-pie-chart"></canvas></div>
+    </div>
+    <div class="panel">
+      <h2>Budgeted vs Spent by Category</h2>
+      <div style="height:300px;"><canvas id="budget-bar-chart"></canvas></div>
+    </div>
+  </div>
+  <div class="panel" id="budget-panel">
+    <div class="panel-header">
+      <h2>Budget Items</h2>
+      <button class="fullscreen-btn" id="fullscreenBtn" title="Toggle fullscreen">Expand</button>
+    </div>
+    <div id="add-bar" class="add-bar" style="display:none;">
+      <select id="add-category">
+        <option value="">Category...</option>
+        <option>Barrio Costs</option>
+        <option>Kitchen</option>
+        <option>Construction</option>
+        <option>Music Equipment</option>
+        <option>Logistics</option>
+        <option>Deco</option>
+      </select>
+      <input id="add-item" placeholder="Item name">
+      <input id="add-qty" type="number" placeholder="Qty" style="max-width:70px;">
+      <input id="add-price" type="number" step="0.01" placeholder="Price" style="max-width:100px;">
+      <button id="add-btn">Add Item</button>
+      <span class="msg" id="add-msg"></span>
+    </div>
+    <div class="filter-row">
+      <button id="mobile-add-btn">+ Add</button>
+      <label id="discussFilter" style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:0.82rem;color:var(--text-muted);padding:0.35rem 0.75rem;border:1px solid var(--border);border-radius:20px;background:var(--surface);user-select:none;"><input type="checkbox" id="discussCheck" style="accent-color:#ff9800;width:15px;height:15px;"> Discuss</label>
+      <select id="categoryFilter">
+        <option value="">All Categories</option>
+        <option>Barrio Costs</option>
+        <option>Kitchen</option>
+        <option>Construction</option>
+        <option>Music Equipment</option>
+        <option>Logistics</option>
+        <option>Deco</option>
+      </select>
+      <span class="count" id="category-summary" style="font-weight:500;color:#e8a84c;"></span>
+      <span class="count" id="item-count"></span>
+    </div>
+    <div id="budget-grid" class="ag-theme-alpine-dark"></div>
+  </div>
+
+  <!-- Shopping Requests section -->
+  <div class="panel" id="shopping-panel" style="margin-top:20px">
+    <div class="panel-header">
+      <h2>&#128722; Shopping Requests</h2>
+      <button id="new-request-btn" class="fullscreen-btn">+ Request Item</button>
+    </div>
+    <p style="color:var(--text-muted);font-size:0.82rem;margin:0 0 10px;padding:0 2px">Think the barrio is missing something? Let us know!</p>
+    <div id="shopping-list-wrap">
+      <div style="color:var(--text-muted);font-size:0.9rem;padding:12px 0">Loading...</div>
+    </div>
+  </div>
+
+  <!-- Barrio Fees section (admin only) -->
+  <div class="panel" id="fees-panel" style="margin-top:20px;display:none" data-access="admin">
+    <div class="panel-header">
+      <h2>&#128176; Barrio Fee Payments</h2>
+    </div>
+    <p style="color:var(--text-muted);font-size:0.82rem;margin:0 0 4px;padding:0 2px">Each member contributes a barrio fee to fund the camp. Track payments and installments below.</p>
+    <div class="fees-progress" id="fees-progress" style="margin:12px 0"></div>
+    <div id="fees-table-wrap">
+      <div style="color:var(--text-muted);font-size:0.9rem;padding:12px 0">Loading...</div>
+    </div>
+  </div>
+</div>
+
+<!-- Shopping request modal -->
+<div class="modal-overlay" id="request-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:100;justify-content:center;align-items:center;">
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;max-width:480px;width:90%;padding:24px;display:flex;flex-direction:column;gap:12px;">
+    <h2 style="font-family:var(--heading);color:var(--accent);margin:0;font-size:1.1rem;display:flex;justify-content:space-between;align-items:center;">
+      Request an Item <button id="request-modal-close" style="background:none;border:none;color:var(--text-muted);font-size:1.4rem;cursor:pointer;">&times;</button>
+    </h2>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <label style="font-size:0.78rem;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Your name</label>
+      <select id="req-submitter" style="background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:0.85rem;padding:7px 10px;"></select>
+      <label style="font-size:0.78rem;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Item</label>
+      <input id="req-item" placeholder="What do we need?" style="background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:0.85rem;padding:7px 10px;">
+      <label style="font-size:0.78rem;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Why / how it fits</label>
+      <textarea id="req-desc" rows="3" placeholder="Why does the camp need this?" style="background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:0.85rem;padding:7px 10px;resize:vertical;font-family:var(--body);"></textarea>
+      <label style="font-size:0.78rem;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Link (optional)</label>
+      <input id="req-link" placeholder="https://..." style="background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:0.85rem;padding:7px 10px;">
+      <label style="font-size:0.78rem;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Price estimate (€)</label>
+      <input id="req-price" type="number" step="0.01" placeholder="0.00" style="background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:0.85rem;padding:7px 10px;">
+    </div>
+    <div style="display:flex;gap:8px;margin-top:4px;">
+      <button id="req-submit-btn" style="padding:0.45rem 1rem;background:var(--accent);border:none;border-radius:6px;color:var(--bg);font-family:var(--heading);font-size:0.85rem;font-weight:600;cursor:pointer;">Submit Request</button>
+      <span id="req-msg" style="font-size:0.8rem;color:#888;align-self:center;"></span>
+    </div>
+  </div>
+</div>
+
+<div class="budget-detail-overlay" id="budget-detail-overlay">
+  <div class="budget-detail-modal">
+    <h2><span id="budget-detail-title"></span><button class="modal-close" id="budget-detail-close" style="background:none;border:none;color:var(--text-muted);font-size:1.4rem;cursor:pointer;">&times;</button></h2>
+    <div id="budget-detail-body"></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/ag-grid-community@32/dist/ag-grid-community.min.js"></script>
+<script src="/assets/js/admin-auth.js"></script>
+<script src="/assets/js/admin-charts.js"></script>
+<script src="/assets/js/admin-budget.js"></script>
+</body>
+</html>

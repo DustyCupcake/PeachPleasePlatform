@@ -1,0 +1,51 @@
+---
+layout: none
+title: Admin - Peach Please 2026
+permalink: /admin
+---
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Peach Please Admin</title>
+  <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/admin.css">
+</head>
+<body>
+<div id="login-view">
+  <div class="login-box">
+    <h1>Peach Please</h1>
+    <div class="sub">Member Area</div>
+    <p class="desc" id="login-msg">Sign in with your Nextcloud account to continue.</p>
+    <a href="/api/auth-start" class="btn" style="display:block;text-align:center;padding:12px;background:var(--accent);color:#000;font-weight:600;border-radius:8px;text-decoration:none;margin-top:16px;">Login with Nextcloud</a>
+    <p id="login-error" class="login-error" style="display:none;margin-top:12px;"></p>
+  </div>
+</div>
+<script>
+  // Show message if redirected here after a failed auth or logout
+  var params = new URLSearchParams(window.location.search);
+  if (params.get('error')) {
+    var el = document.getElementById('login-error');
+    el.textContent = decodeURIComponent(params.get('error'));
+    el.style.display = 'block';
+  }
+  // If already logged in with a valid token, redirect immediately
+  var token = localStorage.getItem('pp_token');
+  if (token) {
+    try {
+      var payload = JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
+      if (payload.exp && payload.exp * 1000 > Date.now()) {
+        window.location.href = '/admin/applications';
+      } else {
+        localStorage.removeItem('pp_token');
+      }
+    } catch (e) {
+      localStorage.removeItem('pp_token');
+    }
+  }
+</script>
+</body>
+</html>

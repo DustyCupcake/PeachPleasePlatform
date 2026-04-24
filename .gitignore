@@ -1,0 +1,14 @@
+node_modules/
+_site/
+.jekyll-cache/
+vendor/
+
+# secrets & local tooling
+.env
+.env.*
+!.env.example
+.vercel/
+.claude/
+.superpowers/
+.worktrees/
+.playwright-mcp/
