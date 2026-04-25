@@ -1,6 +1,6 @@
 # Peach Please
 
-Admin dashboard and public site for Peach Please, a queer sex-positive barrio at Nowhere 2026 (Spain).
+Admin dashboard and public site for Peach Please, a queer sex-positive barrio at Elsewhere 2026 (Spain).
 
 ## Tech Stack
 - **Frontend**: Jekyll static site, vanilla JS (no frameworks), Chart.js for charts, Flatpickr for date/time pickers, AG Grid for data tables

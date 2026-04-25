@@ -773,7 +773,7 @@
       .footer { margin-top: 4mm; font-size: 7.5pt; color: #888; display: flex; justify-content: space-between; }\
     ';
 
-    var body = '<h1>JamHouse — Volunteer Schedule</h1>';
+    var body = '<h1>Peach Please — Volunteer Schedule</h1>';
     body += '<div class="sub">Elsewhere 2026 · event days July 7 – 12</div>';
 
     if (!rows.length) {
@@ -809,9 +809,9 @@
       body += '</tbody></table>';
     }
 
-    body += '<div class="footer"><span>Printed ' + new Date().toLocaleDateString('en-GB') + '</span><span>jamhouse.space</span></div>';
+    body += '<div class="footer"><span>Printed ' + new Date().toLocaleDateString('en-GB') + '</span><span>Peach Please.space</span></div>';
 
-    return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>JamHouse Shifts</title><style>' + css + '</style></head><body>' + body + '</body></html>';
+    return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Peach Please Shifts</title><style>' + css + '</style></head><body>' + body + '</body></html>';
   }
 
   document.getElementById('print-shifts-btn').addEventListener('click', function () {

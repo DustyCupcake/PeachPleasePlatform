@@ -1,14 +1,14 @@
-# JamHouse
+# Peach Please
 
-**The coordination portal for JamHouse barrio at [Elsewhere](https://nobodies.team)** — Spain's burning man, held every July in the desert of Aragon. We're a music camp: open stage, jam sessions, instruments, singalongs, and harmonious chaos. Now in our 3rd year on the playa.
+**The coordination portal for Peach Please barrio at [Elsewhere](https://nobodies.team)** — Spain's burning man, held every July in the desert of Aragon. We're a music camp: open stage, jam sessions, instruments, singalongs, and harmonious chaos. Now in our 3rd year on the playa.
 
-Live site: **[jamhouse.space](https://jamhouse.space)**
+Live site: **[peachplea.se](https://peachplea.se)**
 
 ---
 
 ## What this is
 
-This repo is the full coordination tool for JamHouse organizers and members. It handles the whole journey — from someone hearing about the camp and applying, to arriving on the playa knowing exactly what to do and when.
+This repo is the full coordination tool for Peach Please organizers and members. It handles the whole journey — from someone hearing about the camp and applying, to arriving on the playa knowing exactly what to do and when.
 
 It's not a corporate product. It's a website built by friends, for friends, to avoid losing track of who's coming and how much we've spent on drum kits.
 
@@ -16,7 +16,7 @@ It's not a corporate product. It's a website built by friends, for friends, to a
 
 ## Features
 
-- **Public homepage** — what JamHouse is, who it's for, and a link to apply
+- **Public homepage** — what Peach Please is, who it's for, and a link to apply
 - **Application form** — collects everything we need to know (including how many kg you can lift hungover under the desert sun)
 - **Admin: Applications** — review all applications, approve/reject, edit details inline, invite users via Supabase
 - **Admin: Approved Members** — roster with demographics charts (nationality, gender, burn experience, etc.)

@@ -513,7 +513,7 @@
       var typeLabel = (meal.MealType || 'Meal').charAt(0).toUpperCase() + (meal.MealType || 'meal').slice(1);
 
       html += '<div class="print-meal-page">';
-      html += '<div class="print-header"><h1>JamHouse 2026</h1></div>';
+      html += '<div class="print-header"><h1>Peach Please 2026</h1></div>';
       html += '<h2 class="print-meal-title">' + JH.esc(meal.Name) + '</h2>';
       html += '<div class="print-meal-meta">' + JH.esc(dateLabel) + ' &middot; ' + JH.esc(typeLabel) + '</div>';
       html += '<div class="print-headcount">' + headcount + ' people</div>';

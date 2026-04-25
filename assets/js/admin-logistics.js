@@ -156,7 +156,7 @@
     html += '<div class="form-row tent-size-row' + (showSize ? ' visible' : '') + '" id="tent-size-row"><label>Size</label><input type="text" id="f-tent-size" placeholder="e.g. 2-person, 4x4m" value="' + JH.esc(row['TentSize'] || '') + '"></div>';
     html += '<div class="form-row"><label>NoOrg duty days</label>';
     html += '<input type="text" id="f-noorg" placeholder="Pick one or more days" value="' + JH.esc(row['NoOrgDates'] || '') + '">';
-    html += '<div class="form-hint">Days you\'re on festival crew \u2014 barrio setup tasks won\'t be assigned to you on these days.</div></div>';
+    html += '<div class="form-hint">Days you\'re on genereal event crew \u2014 barrio setup tasks won\'t be assigned to you on these days.</div></div>';
     html += '<div class="form-row"><label>Notes</label><textarea id="f-notes" placeholder="Anything else the team should know...">' + JH.esc(row['Notes'] || '') + '</textarea></div>';
     html += '<div style="display:flex;align-items:center">';
     html += '<button type="submit" class="btn-primary" id="save-btn">Save</button>';
