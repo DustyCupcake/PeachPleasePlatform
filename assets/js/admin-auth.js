@@ -104,13 +104,13 @@ JH.authenticate = async function() {
     var payload = JH._decodeJwt(token);
     var email = (payload.email || '').toLowerCase();
     var me = (data.members || []).find(function(m) {
-      return (m.Email || '').toLowerCase().trim() === email;
+      return (m.email || '').toLowerCase().trim() === email;
     });
 
     JH.currentUser = {
       email: payload.email,
-      name: me ? JH.val(me, 'Name') : '',
-      playaName: me ? JH.val(me, 'Playa Name') : '',
+      name: me ? (me.name || '') : '',
+      playaName: me ? (me.playa_name || '') : '',
       admin: data.admin,
       member: me,
     };
@@ -135,6 +135,7 @@ JH.authenticate = async function() {
 
 JH.sidebarNav = [
   { href: '/admin/applications', icon: '&#9993;', text: 'Applications', access: 'admin' },
+  { href: '/admin/forms', icon: '&#128220;', text: 'Forms', access: 'admin' },
   { href: '/admin/demographics', icon: '&#9776;', text: 'Approved Members', access: 'general' },
   { href: '/admin/budget', icon: '&#9733;', text: 'Budget', access: 'general' },
   { href: '/admin/shifts', icon: '&#9835;', text: 'Shifts', access: 'general' },
@@ -250,17 +251,21 @@ JH.formatDateLong = function(dateStr) {
 
 JH.getHeadcount = function(logistics, dateStr) {
   return logistics.filter(function(l) {
-    if (!l.ArrivalDate || !l.DepartureDate) return false;
-    return l.ArrivalDate <= dateStr && l.DepartureDate >= dateStr;
+    var arr = l.arrival_date || l.ArrivalDate;
+    var dep = l.departure_date || l.DepartureDate;
+    if (!arr || !dep) return false;
+    return arr <= dateStr && dep >= dateStr;
   }).length;
 };
 
 JH.getAllDates = function(logistics) {
   var dateSet = {};
   logistics.forEach(function(l) {
-    if (!l.ArrivalDate || !l.DepartureDate) return;
-    var d = new Date(l.ArrivalDate + 'T00:00:00');
-    var end = new Date(l.DepartureDate + 'T00:00:00');
+    var arr = l.arrival_date || l.ArrivalDate;
+    var dep = l.departure_date || l.DepartureDate;
+    if (!arr || !dep) return;
+    var d = new Date(arr + 'T00:00:00');
+    var end = new Date(dep + 'T00:00:00');
     while (d <= end) { dateSet[d.toISOString().slice(0,10)] = true; d.setDate(d.getDate()+1); }
   });
   return Object.keys(dateSet).sort();
@@ -297,7 +302,7 @@ JH.PhoneCellRenderer.prototype.init = function(params) {
   var v = (params.value || '').trim();
   this.eGui = document.createElement('span');
   if (!v) return;
-  var tg = params.data ? params.data.Telegram : '';
+  var tg = params.data ? (params.data.telegram || params.data.Telegram || '') : '';
   this.eGui.innerHTML = v.replace(/</g, '&lt;') + JH.contactLinks(v, tg);
 };
 JH.PhoneCellRenderer.prototype.getGui = function() { return this.eGui; };
@@ -306,7 +311,7 @@ JH.IconsOnlyRenderer = function() {};
 JH.IconsOnlyRenderer.prototype.init = function(params) {
   this.eGui = document.createElement('span');
   var v = (params.value || '').trim();
-  var tg = params.data ? params.data.Telegram : '';
+  var tg = params.data ? (params.data.telegram || params.data.Telegram || '') : '';
   if (v) this.eGui.innerHTML = JH.contactLinks(v, tg);
 };
 JH.IconsOnlyRenderer.prototype.getGui = function() { return this.eGui; };
@@ -340,7 +345,7 @@ JH.mobilePhoneColumn = function(col) {
 
 JH.checkLogisticsPrompt = async function() {
   if (window.location.pathname.indexOf('/admin/logistics') !== -1) return;
-  if (!JH.currentUser || !JH.currentUser.name) return;
+  if (!JH.currentUser || !JH.currentUser.email) return;
   var lastChecked = sessionStorage.getItem('pp_logistics_checked');
   if (lastChecked && (Date.now() - parseInt(lastChecked, 10)) < 600000) return;
   try {
@@ -348,9 +353,12 @@ JH.checkLogisticsPrompt = async function() {
     if (!res.ok) return;
     var data = await res.json();
     sessionStorage.setItem('pp_logistics_checked', Date.now());
-    var myName = JH.currentUser.name;
-    var row = (data.logistics || []).find(function(r) { return r['MemberName'] === myName; });
-    if (row && (row['ArrivalDate'] || row['DepartureDate'])) return;
+    var myEmail = JH.currentUser.email.toLowerCase();
+    var member = (data.members || []).find(function(m) {
+      return (m.email || '').toLowerCase() === myEmail;
+    });
+    var log = member ? (member.logistics || {}) : {};
+    if (log.arrival_date || log.departure_date) return;
     var banner = document.createElement('div');
     banner.style.cssText = 'background:rgba(232,168,76,0.1);border:1px solid var(--accent);border-radius:8px;padding:10px 16px;margin-bottom:16px;font-size:0.84rem;color:var(--text);display:flex;align-items:center;justify-content:space-between;gap:12px;';
     banner.innerHTML = '<span>We don\'t have your arrival info yet! Please <a href="/admin/logistics" style="color:var(--accent);font-weight:600">fill in your logistics</a> so we can plan meals and pickups.</span>' +
@@ -361,3 +369,14 @@ JH.checkLogisticsPrompt = async function() {
 };
 
 setTimeout(function() { JH.checkLogisticsPrompt(); }, 500);
+
+// ── Toast notifications ───────────────────────────────────────────────────────
+
+JH.toast = function(msg, type) {
+  var t = document.createElement('div');
+  t.textContent = msg;
+  t.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:10px 20px;border-radius:8px;font-size:0.9rem;font-weight:500;z-index:99999;pointer-events:none;transition:opacity 0.4s;' +
+    (type === 'error' ? 'background:#7a2020;color:#fff;' : 'background:var(--accent);color:#fff;');
+  document.body.appendChild(t);
+  setTimeout(function() { t.style.opacity = '0'; setTimeout(function() { t.remove(); }, 400); }, 2600);
+};

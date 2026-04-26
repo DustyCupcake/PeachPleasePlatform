@@ -6,35 +6,50 @@ export default async function handler(req, res) {
 
   try {
     const auth = await authenticateRequest(req);
-    const { action, memberName, arrivalDate, arrivalTime, transport, needsPickup, departureDate, campingType, tentSize, notes, noOrgDates } = req.body || {};
+    const { action, ...payload } = req.body || {};
 
+    // ── Fetch all members with logistics data ─────────────────────────────────
     if (!action) {
-      const result = await query('SELECT member_name AS "MemberName", arrival_date AS "ArrivalDate", arrival_time AS "ArrivalTime", transport AS "Transport", needs_pickup AS "NeedsPickup", departure_date AS "DepartureDate", camping_type AS "CampingType", tent_size AS "TentSize", notes AS "Notes", no_org_dates AS "NoOrgDates" FROM member_logistics ORDER BY member_name');
-      return res.status(200).json({ logistics: result.rows });
+      const result = await query(
+        `SELECT email, name, playa_name, telegram, status, logistics_data
+         FROM members
+         WHERE status IN ('On-boarding', 'Approved')
+         ORDER BY name`
+      );
+      const members = result.rows.map(m => ({
+        email: m.email,
+        name: m.name,
+        playa_name: m.playa_name,
+        telegram: m.telegram,
+        status: m.status,
+        logistics: m.logistics_data || {},
+      }));
+      return res.status(200).json({ members });
     }
 
+    // ── Upsert logistics for a member ─────────────────────────────────────────
     if (action === 'upsert') {
-      if (!memberName) return res.status(400).json({ error: 'memberName required' });
+      const { email: targetEmail, ...logisticsFields } = payload;
+      if (!targetEmail) return res.status(400).json({ error: 'email required' });
 
-      // Non-admins can only edit their own record (match by member name or playa name)
-      if (!auth.admin) {
-        const memberRes = await query('SELECT name, playa_name FROM members WHERE email = $1', [auth.email]);
-        const member = memberRes.rows[0];
-        const myName = (member?.name || '').trim();
-        const myPlaya = (member?.playa_name || '').trim();
-        const target = memberName.trim();
-        if (target !== myName && target !== myPlaya) {
-          return res.status(403).json({ error: 'Only admins can edit other members' });
-        }
+      // Non-admins can only edit their own record
+      if (!auth.admin && targetEmail.toLowerCase() !== auth.email.toLowerCase()) {
+        return res.status(403).json({ error: 'Only admins can edit other members' });
+      }
+
+      const memberRes = await query('SELECT email FROM members WHERE email = $1', [targetEmail]);
+      if (!memberRes.rows[0]) return res.status(404).json({ error: 'Member not found' });
+
+      // Allowed logistics fields
+      const allowed = ['arrival_date','arrival_time','transport','needs_pickup','departure_date','camping_type','tent_size','notes','no_org_dates'];
+      const data = {};
+      for (const k of allowed) {
+        if (k in logisticsFields) data[k] = logisticsFields[k] ?? '';
       }
 
       await query(
-        `INSERT INTO member_logistics (member_name, arrival_date, arrival_time, transport, needs_pickup, departure_date, camping_type, tent_size, notes, no_org_dates)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-         ON CONFLICT (member_name) DO UPDATE SET
-           arrival_date=$2, arrival_time=$3, transport=$4, needs_pickup=$5,
-           departure_date=$6, camping_type=$7, tent_size=$8, notes=$9, no_org_dates=$10`,
-        [memberName, arrivalDate||'', arrivalTime||'', transport||'', needsPickup||'', departureDate||'', campingType||'', tentSize||'', notes||'', noOrgDates||'']
+        `UPDATE members SET logistics_data = logistics_data || $1::jsonb WHERE email = $2`,
+        [JSON.stringify(data), targetEmail]
       );
       return res.status(200).json({ ok: true });
     }

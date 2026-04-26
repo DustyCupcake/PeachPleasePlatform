@@ -2,11 +2,28 @@
   var members = await JH.authenticate();
   if (!members) return;
 
-  var val = JH.val;
   var isAdmin = JH.isAdmin();
-  var allMembers = members.map(function(m, i) { m._row = i + 2; return m; });
+  var allMembers = members.slice();
   var ALL_STATUSES = ['Pending', 'Review', 'Vibe Check', 'Team Discussion', 'On-boarding', 'Approved', 'Rejected'];
   var STATUS_IDS = { 'Pending': 'stat-pending', 'Review': 'stat-review', 'Vibe Check': 'stat-vibe-check', 'Team Discussion': 'stat-team-discussion', 'On-boarding': 'stat-on-boarding', 'Approved': 'stat-approved', 'Rejected': 'stat-rejected' };
+
+  // Label map for JSONB field keys → human-readable
+  var FIELD_LABELS = {
+    why_barrio: 'Why Peach Please?', sex_positivity: 'Sex positivity', consent: 'Consent', about_you: 'About you',
+    participation: 'Participation', responsibility: 'Responsibility', workshop: 'Workshop', contribution: 'Contribution',
+    can_build: 'Can build/strike?', can_strike: 'Can strike?', burn_history: 'Burn history', barrios: 'Other barrios',
+    has_ticket: 'Has ticket?', sticking_with: 'Sticking with', languages: 'Languages', country: 'Country', pronouns: 'Pronouns',
+    preferred_username: 'Preferred username', preplanning_availability: 'Pre-planning availability',
+    onboarding_arrival: 'Estimated arrival', onboarding_departure: 'Estimated departure',
+    transport: 'Transport', transport_room: 'Transport room?', transport_from: 'Travelling from',
+    sleeping: 'Sleeping', dietary: 'Dietary needs', access_needs: 'Access needs', allergies: 'Allergies',
+    legal_name: 'Legal name', emergency_contact: 'Emergency contact', emergency_phone: 'Emergency phone',
+    critical_meds: 'Critical medications', health_insurance: 'Health insurance',
+  };
+
+  function labelFor(key) {
+    return FIELD_LABELS[key] || key.replace(/_/g, ' ').replace(/\b\w/g, function(c) { return c.toUpperCase(); });
+  }
 
   function normalizeStatus(s) {
     s = (s || '').toLowerCase();
@@ -19,7 +36,7 @@
   function refreshStats() {
     document.getElementById('stat-total').textContent = allMembers.length;
     ALL_STATUSES.forEach(function(status) {
-      var count = allMembers.filter(function(x) { return normalizeStatus(val(x, 'Status')) === status; }).length;
+      var count = allMembers.filter(function(x) { return normalizeStatus(x.status) === status; }).length;
       document.getElementById(STATUS_IDS[status]).textContent = count;
     });
   }
@@ -28,22 +45,17 @@
   function getRowData() {
     return allMembers.map(function(m) {
       return {
-        _row: m._row,
-        Name: val(m, 'Name'),
-        'Playa Name': val(m, 'Playa Name'),
-        Location: val(m, 'Location'),
-        Email: val(m, 'Email'),
-        Phone: val(m, 'Phone'),
-        Telegram: val(m, 'Telegram'),
-        Admin: val(m, 'Admin'),
-        Nationality: val(m, 'Nationality'),
-        Gender: val(m, 'Gender'),
-        Age: val(m, 'Age'),
-        'First Burn': val(m, 'First Burn'),
-        'Has Ticket': val(m, 'Has Ticket'),
-        Volunteer: val(m, 'Volunteer'),
-        'Responsible HR': val(m, 'Responsible HR'),
-        Status: normalizeStatus(val(m, 'Status'))
+        email: m.email || '',
+        name: m.name || '',
+        playa_name: m.playa_name || '',
+        telegram: m.telegram || '',
+        country: m.country || '',
+        languages: m.languages || '',
+        burn_history: m.burn_history || '',
+        has_ticket: m.has_ticket || '',
+        can_build: m.can_build || '',
+        responsible_hr: m.responsible_hr || '',
+        status: normalizeStatus(m.status),
       };
     });
   }
@@ -62,7 +74,8 @@
         self.eGui.appendChild(o);
       });
       this.eGui.addEventListener('change', function() {
-        updateStatus(params.data, self.eGui.value);
+        var member = allMembers.find(function(m) { return m.email === params.data.email; });
+        if (member) updateStatus(member, self.eGui.value);
       });
     } else {
       this.eGui = document.createElement('span');
@@ -79,7 +92,7 @@
     this.eGui.style.cssText = 'background:#e8a84c;color:#0a0a0a;border:none;border-radius:4px;padding:2px 10px;font-size:0.75rem;font-weight:600;cursor:pointer;font-family:Inter,sans-serif;';
     this.eGui.addEventListener('click', function(e) {
       e.stopPropagation();
-      var member = allMembers.find(function(m) { return m._row === params.data._row; });
+      var member = allMembers.find(function(m) { return m.email === params.data.email; });
       if (member) openModal(member);
     });
   };
@@ -87,20 +100,17 @@
 
   var columnDefs = [
     { headerName: '', field: '_view', cellRenderer: ViewBtnRenderer, valueGetter: function() { return ''; }, width: 70, maxWidth: 70, sortable: false, filter: false, resizable: false, suppressSizeToFit: true },
-    { field: 'Name', sortable: true, filter: true },
-    { field: 'Playa Name', sortable: true, filter: true },
-    { field: 'Location', sortable: true, filter: true },
-    { field: 'Email', sortable: true, filter: true, hide: true },
-    { field: 'Phone', sortable: true, filter: true, cellRenderer: JH.PhoneCellRenderer },
-    { field: 'Admin', sortable: true, filter: true, hide: true },
-    { field: 'Nationality', sortable: true, filter: true, hide: true },
-    { field: 'Gender', sortable: true, filter: true, hide: true },
-    { field: 'Age', sortable: true, filter: true, hide: true },
-    { field: 'First Burn', sortable: true, filter: true, hide: true },
-    { field: 'Has Ticket', sortable: true, filter: true, hide: true },
-    { field: 'Volunteer', sortable: true, filter: true, hide: true },
-    { field: 'Responsible HR', sortable: true, filter: true, editable: isAdmin },
-    { field: 'Status', sortable: true, filter: true, cellRenderer: StatusCellRenderer }
+    { field: 'name', headerName: 'Name', sortable: true, filter: true },
+    { field: 'playa_name', headerName: 'Playa Name', sortable: true, filter: true },
+    { field: 'email', headerName: 'Email', sortable: true, filter: true, hide: true },
+    { field: 'telegram', headerName: 'Telegram', sortable: true, filter: true, hide: true },
+    { field: 'country', headerName: 'Country', sortable: true, filter: true, hide: true },
+    { field: 'languages', headerName: 'Languages', sortable: true, filter: true, hide: true },
+    { field: 'burn_history', headerName: 'Burn History', sortable: true, filter: true, hide: true },
+    { field: 'has_ticket', headerName: 'Has Ticket', sortable: true, filter: true, hide: true },
+    { field: 'can_build', headerName: 'Can Build', sortable: true, filter: true, hide: true },
+    { field: 'responsible_hr', headerName: 'Responsible HR', sortable: true, filter: true, editable: isAdmin },
+    { field: 'status', headerName: 'Status', sortable: true, filter: true, cellRenderer: StatusCellRenderer },
   ];
 
   var gridOptions = {
@@ -115,34 +125,27 @@
       document.getElementById('filter-count').textContent = count + ' applications';
     },
     onCellValueChanged: function(event) {
-      if (event.colDef.field === 'Responsible HR') {
-        var member = allMembers.find(function(m) { return m._row === event.data._row; });
+      if (event.colDef.field === 'responsible_hr') {
+        var member = allMembers.find(function(m) { return m.email === event.data.email; });
         if (!member) return;
-        var updates = {};
-        updates['Responsible HR'] = event.newValue || '';
-        JH.apiFetch('/api/members', { action: 'update', row: event.data._row, updates: updates }).then(function(res) {
-          if (res.ok) member['Responsible HR'] = event.newValue || '';
-        });
+        JH.apiFetch('/api/members', { action: 'update', email: member.email, updates: { 'Responsible HR': event.newValue || '' } })
+          .then(function(res) { if (res.ok) member.responsible_hr = event.newValue || ''; });
       }
-    }
+    },
   };
 
-  // Mobile: fewer columns, Name as link, Phone as icons only
-  JH.mobileColumns(columnDefs, ['Name', 'Phone', 'Status']);
+  JH.mobileColumns(columnDefs, ['name', 'status']);
   if (JH.isMobile) {
-    var nameCol = columnDefs.find(function(c) { return c.field === 'Name'; });
+    var nameCol = columnDefs.find(function(c) { return c.field === 'name'; });
     if (nameCol) nameCol.cellRenderer = JH.NameLinkRenderer;
-    var phoneCol = columnDefs.find(function(c) { return c.field === 'Phone'; });
-    if (phoneCol) JH.mobilePhoneColumn(phoneCol);
   }
 
   var gridDiv = document.getElementById('app-grid');
   var gridApi = agGrid.createGrid(gridDiv, gridOptions);
 
-  // Mobile: tap row to open detail modal
   if (JH.isMobile) {
     gridApi.addEventListener('rowClicked', function(event) {
-      var member = allMembers.find(function(m) { return m._row === event.data._row; });
+      var member = allMembers.find(function(m) { return m.email === event.data.email; });
       if (member) openModal(member);
     });
   }
@@ -160,7 +163,7 @@
       gridApi.setColumnsVisible([col.field], this.checked);
     });
     label.appendChild(cb);
-    label.appendChild(document.createTextNode(col.field));
+    label.appendChild(document.createTextNode(col.headerName || col.field));
     togglesEl.appendChild(label);
   });
 
@@ -168,38 +171,34 @@
   document.getElementById('statusFilter').addEventListener('change', function() {
     var filterVal = this.value;
     if (filterVal) {
-      gridApi.setGridOption('quickFilterText', null);
-      gridApi.setColumnFilterModel('Status', { type: 'equals', filter: filterVal }).then(function() {
+      gridApi.setColumnFilterModel('status', { type: 'equals', filter: filterVal }).then(function() {
         gridApi.onFilterChanged();
       });
     } else {
-      gridApi.setColumnFilterModel('Status', null).then(function() {
+      gridApi.setColumnFilterModel('status', null).then(function() {
         gridApi.onFilterChanged();
       });
     }
   });
 
-  // Inline status update
-  async function updateStatus(data, newStatus) {
-    var member = allMembers.find(function(m) { return m._row === data._row; });
-    if (!member) return;
-    var oldStatus = val(member, 'Status') || '';
+  // ── Status update ─────────────────────────────────────────────────────────
+
+  async function updateStatus(member, newStatus) {
+    var oldStatus = member.status || '';
     try {
-      var res = await JH.apiFetch('/api/members', { action: 'update-status', row: data._row, status: newStatus });
+      var res = await JH.apiFetch('/api/members', { action: 'update-status', email: member.email, status: newStatus });
       if (!res.ok) throw new Error('Failed');
-      member['Status'] = newStatus;
+      member.status = newStatus;
       refreshStats();
+      gridApi.setGridOption('rowData', getRowData());
 
       if (newStatus === 'Approved') {
-        var memberEmail = val(member, 'Email');
-        var memberName = val(member, 'Name');
-        if (memberEmail && confirm('Send invite email to ' + memberName + ' at ' + memberEmail + '?')) {
+        if (member.email && confirm('Send invite email to ' + (member.name || member.email) + ' at ' + member.email + '?')) {
           try {
-            var inviteRes = await JH.apiFetch('/api/auth', { action: 'invite', email: memberEmail });
+            var inviteRes = await JH.apiFetch('/api/auth', { action: 'invite', email: member.email });
             if (inviteRes.status === 409) {
-              // User already has account — offer to resend
-              if (confirm(memberName + ' already has an account. Send them a password reset email instead?')) {
-                var resetRes = await JH.apiFetch('/api/auth', { action: 'resend-invite', email: memberEmail });
+              if (confirm((member.name || member.email) + ' already has an account. Send a password reset email instead?')) {
+                var resetRes = await JH.apiFetch('/api/auth', { action: 'resend-invite', email: member.email });
                 if (!resetRes.ok) {
                   var resetErr = await resetRes.json().catch(function() { return {}; });
                   alert('Resend failed: ' + (resetErr.error || 'Unknown error'));
@@ -214,93 +213,172 @@
           }
         }
       }
-
     } catch (err) {
-      // revert on failure
       gridApi.setGridOption('rowData', getRowData());
     }
   }
 
-  // Modal — keys that should not be editable
-  var readonlyKeys = ['_row', 'Timestamp', '', 'Admin'];
+  // ── Modal ─────────────────────────────────────────────────────────────────
+
+  function renderSectionFields(data) {
+    if (!data || !Object.keys(data).length) return '<div style="color:var(--text-muted);font-size:0.82rem;font-style:italic;padding:8px 0">No data</div>';
+    return Object.entries(data).map(function(kv) {
+      var k = kv[0], v = kv[1];
+      if (!v && v !== 0) return '';
+      var display = String(v).replace(/</g, '&lt;');
+      return '<div class="detail-row"><div class="detail-label">' + JH.esc(labelFor(k)) + '</div><div class="detail-value">' + display + '</div></div>';
+    }).join('');
+  }
+
+  function collapsibleSection(id, title, content, startCollapsed) {
+    var icon = startCollapsed ? '&#9654;' : '&#9660;';
+    var display = startCollapsed ? 'display:none' : '';
+    return '<div class="modal-section">' +
+      '<div class="modal-section-header" data-target="' + id + '" style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:10px 0;border-top:1px solid #2a2a2a;user-select:none;">' +
+      '<span class="toggle-icon" style="font-size:0.7rem;color:var(--text-muted)">' + icon + '</span>' +
+      '<strong style="font-size:0.85rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em">' + title + '</strong>' +
+      '</div>' +
+      '<div id="' + id + '" style="' + display + '">' + content + '</div>' +
+      '</div>';
+  }
 
   function openModal(m) {
-    document.getElementById('modal-title').textContent = val(m, 'Name') || 'Application';
-    var skipKeys = ['_row', '_date'];
-    var html = Object.keys(m).filter(function(k) {
-      return skipKeys.indexOf(k) === -1;
-    }).map(function(k) {
-      var v = val(m, k);
-      var escaped = v ? v.replace(/</g, '&lt;') : '';
-      var links = (k === 'Phone') ? JH.contactLinks(v, val(m, 'Telegram')) : '';
-      // Timestamp: human-friendly
-      if (k === 'Timestamp' || k === '') {
-        var display = '<span style="color:#555;">—</span>';
-        if (v) {
-          var d = new Date(v);
-          display = isNaN(d.getTime()) ? escaped : d.toLocaleString('en-GB', { hour12: false });
-        }
-        return '<div class="detail-row"><div class="detail-label">Submitted</div><div class="detail-value">' + display + '</div></div>';
-      }
-      // Status: dropdown
-      if (k === 'Status' && isAdmin) {
-        var s = normalizeStatus(v);
-        var sel = '<select class="field-input" data-key="Status">';
-        ALL_STATUSES.forEach(function(opt) {
-          sel += '<option value="' + opt + '"' + (opt === s ? ' selected' : '') + '>' + opt + '</option>';
-        });
-        sel += '</select>';
-        return '<div class="detail-row"><div class="detail-label">Status</div><div class="detail-value">' + sel + '</div></div>';
-      }
-      // Read-only fields
-      if (!isAdmin || readonlyKeys.indexOf(k) !== -1) {
-        var display = escaped || '<span style="color:#555;">—</span>';
-        return '<div class="detail-row"><div class="detail-label">' + k + '</div><div class="detail-value">' + display + links + '</div></div>';
-      }
-      // Long text: textarea
-      if (v.length > 60) {
-        return '<div class="detail-row"><div class="detail-label">' + k + '</div><div class="detail-value">' +
-          '<textarea class="field-input" data-key="' + k + '">' + escaped + '</textarea>' + links + '</div></div>';
-      }
-      return '<div class="detail-row"><div class="detail-label">' + k + '</div><div class="detail-value">' +
-        '<input class="field-input" data-key="' + k + '" value="' + escaped.replace(/"/g, '&quot;') + '">' + links + '</div></div>';
-    }).join('');
+    document.getElementById('modal-title').textContent = m.playa_name || m.name || 'Application';
+
+    var html = '';
+
+    // ── Core editable fields ──
+    var s = normalizeStatus(m.status);
+    var statusSel = '<select class="field-input" data-key="Status">';
+    ALL_STATUSES.forEach(function(opt) {
+      statusSel += '<option value="' + opt + '"' + (opt === s ? ' selected' : '') + '>' + opt + '</option>';
+    });
+    statusSel += '</select>';
+
+    var ts = m.timestamp ? new Date(m.timestamp).toLocaleString('en-GB', { hour12: false }) : '—';
+
+    html += '<div class="detail-row"><div class="detail-label">Name</div><div class="detail-value"><input class="field-input" data-key="Name" value="' + JH.esc(m.name || '') + '"></div></div>';
+    html += '<div class="detail-row"><div class="detail-label">Playa Name</div><div class="detail-value"><input class="field-input" data-key="Playa Name" value="' + JH.esc(m.playa_name || '') + '"></div></div>';
+    html += '<div class="detail-row"><div class="detail-label">Email</div><div class="detail-value" style="color:#888">' + JH.esc(m.email || '') + '</div></div>';
+    html += '<div class="detail-row"><div class="detail-label">Telegram</div><div class="detail-value"><input class="field-input" data-key="Telegram" value="' + JH.esc(m.telegram || '') + '"></div></div>';
+    html += '<div class="detail-row"><div class="detail-label">Responsible HR</div><div class="detail-value"><input class="field-input" data-key="Responsible HR" value="' + JH.esc(m.responsible_hr || '') + '"></div></div>';
+    html += '<div class="detail-row"><div class="detail-label">Status</div><div class="detail-value">' + (isAdmin ? statusSel : '<span>' + s + '</span>') + '</div></div>';
+    html += '<div class="detail-row"><div class="detail-label">Submitted</div><div class="detail-value" style="color:#888">' + ts + '</div></div>';
+
+    // ── Application section ──
+    var appFields = m.application || {};
+    html += collapsibleSection('sec-application', 'Application', renderSectionFields(appFields), false);
+
+    // ── Onboarding section ──
+    var onbFields = m.onboarding || {};
+    var onbHasData = Object.keys(onbFields).length > 0;
+    var onbContent = '';
+    if (m.onboarding_completed_at) {
+      var completedDate = new Date(m.onboarding_completed_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+      onbContent += '<div class="detail-row"><div class="detail-label">Completed</div><div class="detail-value" style="color:#4caf50">' + completedDate + '</div></div>';
+    } else {
+      onbContent += '<div class="detail-row"><div class="detail-label">Completed</div><div class="detail-value" style="color:#888;font-style:italic">Not completed</div></div>';
+    }
+    onbContent += renderSectionFields(onbHasData ? onbFields : null);
+    html += collapsibleSection('sec-onboarding', 'Onboarding', onbContent, !onbHasData);
+
+    // ── Health section (admin only) ──
+    if (isAdmin && m.health) {
+      html += collapsibleSection('sec-health', '🔒 Health / Emergency', renderSectionFields(m.health), true);
+    }
+
     document.getElementById('modal-details').innerHTML = html;
 
+    // Wire collapsible toggles
+    document.querySelectorAll('.modal-section-header').forEach(function(header) {
+      header.addEventListener('click', function() {
+        var target = document.getElementById(header.dataset.target);
+        var icon = header.querySelector('.toggle-icon');
+        if (!target) return;
+        var collapsed = target.style.display === 'none';
+        target.style.display = collapsed ? '' : 'none';
+        if (icon) icon.innerHTML = collapsed ? '&#9660;' : '&#9654;';
+      });
+    });
+
+    // ── Actions ──
     var statusActions = document.getElementById('status-actions');
+    var onboardBtn = document.getElementById('modal-onboard-btn');
+    var modalMsg = document.getElementById('modal-msg');
+
     if (isAdmin) {
       statusActions.style.display = 'flex';
-      document.getElementById('modal-save').textContent = 'Save All';
-      document.getElementById('modal-msg').textContent = '';
+      modalMsg.textContent = '';
+      modalMsg.style.color = '';
+
+      // Show onboarding link button for On-boarding or Approved members
+      var showOnboardBtn = (s === 'On-boarding' || s === 'Approved');
+      onboardBtn.style.display = showOnboardBtn ? '' : 'none';
 
       document.getElementById('modal-save').onclick = async function() {
         var updates = {};
-        document.querySelectorAll('.field-input').forEach(function(el) {
+        document.querySelectorAll('#modal-details .field-input').forEach(function(el) {
           var key = el.dataset.key;
+          if (!key) return;
           var newVal = el.value.trim();
-          if (newVal !== val(m, key)) updates[key] = newVal;
+          var oldVal = key === 'Name' ? (m.name || '') :
+                       key === 'Playa Name' ? (m.playa_name || '') :
+                       key === 'Telegram' ? (m.telegram || '') :
+                       key === 'Responsible HR' ? (m.responsible_hr || '') :
+                       key === 'Status' ? normalizeStatus(m.status) : '';
+          if (newVal !== oldVal) updates[key] = newVal;
         });
+
         if (Object.keys(updates).length === 0) {
-          document.getElementById('modal-msg').textContent = 'No changes';
-          document.getElementById('modal-msg').style.color = '#888';
+          modalMsg.textContent = 'No changes';
+          modalMsg.style.color = '#888';
           return;
         }
-        document.getElementById('modal-msg').textContent = 'Saving...';
-        document.getElementById('modal-msg').style.color = '#888';
+
+        modalMsg.textContent = 'Saving...';
+        modalMsg.style.color = '#888';
+
         try {
-          var res = await JH.apiFetch('/api/members', { action: 'update', row: m._row, updates: updates });
+          var res = await JH.apiFetch('/api/members', { action: 'update', email: m.email, updates: updates });
           if (!res.ok) {
             var err = await res.json().catch(function() { return {}; });
             throw new Error(err.error || 'Failed');
           }
-          for (var key in updates) m[key] = updates[key];
-          document.getElementById('modal-msg').textContent = 'Saved!';
-          document.getElementById('modal-msg').style.color = '#4caf50';
+          // Sync local state
+          if (updates['Name']) m.name = updates['Name'];
+          if (updates['Playa Name']) m.playa_name = updates['Playa Name'];
+          if (updates['Telegram']) m.telegram = updates['Telegram'];
+          if (updates['Responsible HR']) m.responsible_hr = updates['Responsible HR'];
+          if (updates['Status']) {
+            var newStatus = updates['Status'];
+            if (newStatus !== m.status) await updateStatus(m, newStatus);
+          }
+
+          modalMsg.textContent = 'Saved!';
+          modalMsg.style.color = '#4caf50';
           refreshStats();
           gridApi.setGridOption('rowData', getRowData());
         } catch (e) {
-          document.getElementById('modal-msg').textContent = e.message;
-          document.getElementById('modal-msg').style.color = '#f44336';
+          modalMsg.textContent = e.message;
+          modalMsg.style.color = '#f44336';
+        }
+      };
+
+      onboardBtn.onclick = async function() {
+        onboardBtn.textContent = 'Generating...';
+        onboardBtn.disabled = true;
+        try {
+          var res = await JH.apiFetch('/api/onboard', { action: 'generate-link', email: m.email });
+          if (!res.ok) throw new Error('Failed to generate link');
+          var data = await res.json();
+          await navigator.clipboard.writeText(data.url);
+          JH.toast('Onboarding link copied to clipboard!');
+          onboardBtn.textContent = '✓ Copied!';
+          setTimeout(function() { onboardBtn.textContent = '📋 Onboarding Link'; onboardBtn.disabled = false; }, 2000);
+        } catch (e) {
+          JH.toast('Failed: ' + e.message, 'error');
+          onboardBtn.textContent = '📋 Onboarding Link';
+          onboardBtn.disabled = false;
         }
       };
     } else {
@@ -316,4 +394,172 @@
   document.getElementById('modalOverlay').addEventListener('click', function(e) {
     if (e.target === this) this.classList.remove('active');
   });
+
+  // ── CSV Import ────────────────────────────────────────────────────────────
+
+  var CSV_COL_MAP = {
+    'email': 'email', 'email address': 'email', 'e-mail': 'email',
+    'name': 'name', 'full name': 'name', 'real name': 'name', 'your name': 'name',
+    'playa name': 'playa_name', 'burn name': 'playa_name', 'camp name': 'playa_name',
+    'telegram': 'telegram', 'telegram handle': 'telegram', 'telegram username': 'telegram',
+    'status': 'status', 'responsible hr': 'responsible_hr', 'responsible': 'responsible_hr',
+    'pronouns': 'pronouns', 'country': 'country', 'nationality': 'country',
+    'languages': 'languages', 'burn history': 'burn_history', 'number of burns': 'burn_history',
+    'has ticket': 'has_ticket', 'do you have a ticket': 'has_ticket',
+    'can build': 'can_build', 'can strike': 'can_strike',
+    'dietary': 'dietary', 'dietary requirements': 'dietary', 'dietary needs': 'dietary',
+    'access needs': 'access_needs', 'accessibility': 'access_needs',
+    'allergies': 'allergies', 'medical allergies': 'allergies',
+    'sleeping': 'sleeping', 'sleeping arrangements': 'sleeping',
+    'legal name': 'legal_name', 'full legal name': 'legal_name',
+    'emergency contact': 'emergency_contact', 'emergency contact name': 'emergency_contact',
+    'emergency phone': 'emergency_phone', 'emergency contact phone': 'emergency_phone',
+    'emergency contact number': 'emergency_phone',
+    'critical medications': 'critical_meds', 'medications': 'critical_meds',
+    'health insurance': 'health_insurance',
+  };
+
+  var APP_KEYS = ['pronouns', 'country', 'languages', 'burn_history', 'has_ticket', 'can_build', 'can_strike'];
+  var ONBOARD_KEYS = ['dietary', 'access_needs', 'allergies', 'sleeping'];
+  var HEALTH_KEYS = ['legal_name', 'emergency_contact', 'emergency_phone', 'critical_meds', 'health_insurance'];
+  var CORE_KEYS = ['email', 'name', 'playa_name', 'telegram', 'status', 'responsible_hr'];
+
+  function parseCSV(text) {
+    var lines = text.split(/\r?\n/);
+    function parseLine(line) {
+      var result = [], current = '', inQuote = false;
+      for (var i = 0; i < line.length; i++) {
+        var c = line[i];
+        if (c === '"' && !inQuote) { inQuote = true; }
+        else if (c === '"' && inQuote) { if (line[i + 1] === '"') { current += '"'; i++; } else { inQuote = false; } }
+        else if (c === ',' && !inQuote) { result.push(current); current = ''; }
+        else { current += c; }
+      }
+      result.push(current);
+      return result;
+    }
+    var nonEmpty = lines.filter(function(l) { return l.trim(); });
+    if (!nonEmpty.length) return [];
+    var headers = parseLine(nonEmpty[0]).map(function(h) { return h.trim(); });
+    return nonEmpty.slice(1).map(function(line) {
+      var fields = parseLine(line);
+      var row = {};
+      headers.forEach(function(h, i) { row[h] = (fields[i] || '').trim(); });
+      return row;
+    }).filter(function(row) {
+      return Object.values(row).some(function(v) { return v; });
+    });
+  }
+
+  function mapCsvRow(rawRow) {
+    var row = {}, appData = {}, onboardData = {}, healthData = {};
+    Object.keys(rawRow).forEach(function(csvKey) {
+      var val = (rawRow[csvKey] || '').trim();
+      if (!val) return;
+      var mapped = CSV_COL_MAP[csvKey.toLowerCase().trim()];
+      if (!mapped) return;
+      if (CORE_KEYS.indexOf(mapped) !== -1) { row[mapped] = val; }
+      else if (APP_KEYS.indexOf(mapped) !== -1) { appData[mapped] = val; }
+      else if (ONBOARD_KEYS.indexOf(mapped) !== -1) { onboardData[mapped] = val; }
+      else if (HEALTH_KEYS.indexOf(mapped) !== -1) { healthData[mapped] = val; }
+    });
+    if (Object.keys(appData).length) row.application_data = appData;
+    if (Object.keys(onboardData).length) row.onboarding_data = onboardData;
+    if (Object.keys(healthData).length) row.health_data = healthData;
+    return row;
+  }
+
+  var pendingImportRows = [];
+
+  function showImportPreview(rawRows) {
+    var mapped = rawRows.map(mapCsvRow).filter(function(r) { return r.email; });
+    pendingImportRows = mapped;
+
+    var validCount = mapped.length;
+    var skipped = rawRows.length - validCount;
+
+    var summary = document.getElementById('import-summary');
+    summary.innerHTML = '<strong>' + validCount + '</strong> rows with an email address found' +
+      (skipped ? ' (<strong>' + skipped + '</strong> skipped — no email column matched)' : '') + '.';
+
+    var preview = document.getElementById('import-preview');
+    if (!mapped.length) {
+      preview.innerHTML = '<div style="color:var(--text-muted);padding:16px;text-align:center">No importable rows found. Make sure the CSV has an "Email" or "Email Address" column.</div>';
+    } else {
+      var cols = ['email', 'name', 'playa_name', 'status'];
+      var html = '<table style="width:100%;border-collapse:collapse">';
+      html += '<thead><tr>' + cols.map(function(c) {
+        return '<th style="text-align:left;padding:6px 10px;border-bottom:1px solid #2a2a2a;font-size:0.75rem;color:var(--text-muted);text-transform:uppercase;white-space:nowrap">' + c + '</th>';
+      }).join('') + '<th style="text-align:left;padding:6px 10px;border-bottom:1px solid #2a2a2a;font-size:0.75rem;color:var(--text-muted)">extra sections</th></tr></thead><tbody>';
+      mapped.slice(0, 10).forEach(function(r) {
+        var sections = [r.application_data && 'application', r.onboarding_data && 'onboarding', r.health_data && 'health'].filter(Boolean);
+        html += '<tr>' + cols.map(function(c) {
+          return '<td style="padding:5px 10px;border-bottom:1px solid #1a1a1a;font-size:0.82rem;color:#ccc">' + JH.esc(r[c] || '—') + '</td>';
+        }).join('') + '<td style="padding:5px 10px;border-bottom:1px solid #1a1a1a;font-size:0.8rem;color:#888">' + (sections.join(', ') || '—') + '</td></tr>';
+      });
+      if (mapped.length > 10) {
+        html += '<tr><td colspan="' + (cols.length + 1) + '" style="padding:8px 10px;color:#888;font-size:0.8rem;font-style:italic">… and ' + (mapped.length - 10) + ' more rows</td></tr>';
+      }
+      html += '</tbody></table>';
+      preview.innerHTML = html;
+    }
+
+    document.getElementById('import-msg').textContent = '';
+    document.getElementById('importOverlay').classList.add('active');
+  }
+
+  document.getElementById('import-btn').addEventListener('click', function() {
+    document.getElementById('import-file').click();
+  });
+
+  document.getElementById('import-file').addEventListener('change', function(e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(ev) {
+      var rawRows = parseCSV(ev.target.result);
+      showImportPreview(rawRows);
+    };
+    reader.readAsText(file);
+    this.value = '';
+  });
+
+  document.getElementById('importClose').addEventListener('click', function() {
+    document.getElementById('importOverlay').classList.remove('active');
+  });
+  document.getElementById('import-cancel').addEventListener('click', function() {
+    document.getElementById('importOverlay').classList.remove('active');
+  });
+
+  document.getElementById('import-confirm').addEventListener('click', async function() {
+    if (!pendingImportRows.length) return;
+    var btn = this;
+    var msg = document.getElementById('import-msg');
+    btn.disabled = true;
+    btn.textContent = 'Importing...';
+    msg.textContent = '';
+
+    try {
+      var res = await JH.apiFetch('/api/onboard', { action: 'csv-import', rows: pendingImportRows });
+      var data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Import failed');
+      msg.textContent = 'Done! ' + data.inserted + ' added, ' + data.updated + ' updated' + (data.errors && data.errors.length ? ', ' + data.errors.length + ' errors' : '') + '.';
+      msg.style.color = '#4caf50';
+      btn.textContent = 'Done';
+      // Refresh grid
+      var refreshRes = await JH.apiFetch('/api/members', {});
+      if (refreshRes.ok) {
+        var refreshData = await refreshRes.json();
+        allMembers = refreshData.members || [];
+        refreshStats();
+        gridApi.setGridOption('rowData', getRowData());
+      }
+    } catch (e) {
+      msg.textContent = e.message;
+      msg.style.color = '#f44336';
+      btn.textContent = 'Confirm Import';
+      btn.disabled = false;
+    }
+  });
+
 })();

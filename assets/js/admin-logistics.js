@@ -3,31 +3,17 @@
   if (!members) return;
 
   var approvedMembers = members.filter(function (m) {
-    return (m['Status'] || '').toLowerCase() === 'approved';
+    var s = (m.status || '').toLowerCase();
+    return s === 'approved' || s === 'on-boarding' || s === 'attending';
   });
 
-  var state = { logistics: [], myName: null, editingMember: null };
+  // state.members: full member objects with nested .logistics from API
+  var state = { members: [], myEmail: null, editingEmail: null };
 
-  function activeName() { return state.editingMember || state.myName; }
+  function activeEmail() { return state.editingEmail || state.myEmail; }
 
-  // Find a member's logistics row. `name` can be either Playa Name or Real
-  // Name; we look up the row under that key, then fall back to the member's
-  // other name (Playa<->Real) for legacy data. Returns the key that matched
-  // so saves don't orphan the old row.
-  function findLogisticsRow(name) {
-    var row = state.logistics.find(function (r) { return r.MemberName === name; });
-    if (row) return { row: row, key: name };
-    var memberObj = approvedMembers.find(function (m) {
-      return (m['Playa Name'] || '') === name || (m['Name'] || '') === name;
-    });
-    if (memberObj) {
-      var alt = memberObj['Playa Name'] === name ? memberObj['Name'] : memberObj['Playa Name'];
-      if (alt) {
-        row = state.logistics.find(function (r) { return r.MemberName === alt; });
-        if (row) return { row: row, key: alt };
-      }
-    }
-    return { row: null, key: name };
+  function findMember(email) {
+    return state.members.find(function (m) { return (m.email || '') === email; }) || null;
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────
@@ -52,32 +38,36 @@
     return ordinal(d.getDate()) + ' ' + MONTHS[d.getMonth()] + ', ' + DAYS_ABBR[d.getDay()];
   }
 
-  // ── Name selector ─────────────────────────────────────────────────────────
+  // ── Name / identity ───────────────────────────────────────────────────────
 
-  state.myName = JH.currentUser.playaName || JH.currentUser.name;
+  state.myEmail = JH.currentUser.email || null;
 
   var nameModal = document.getElementById('name-modal');
   var nameSelect = document.getElementById('name-select');
   var nameConfirmBtn = document.getElementById('name-confirm-btn');
 
   function renderNameDisplay() {
+    var me = findMember(state.myEmail);
+    var displayName = me ? (me.playa_name || me.name || state.myEmail) : state.myEmail;
     var wrap = document.getElementById('name-display-wrap');
-    wrap.innerHTML = '<div id="name-display" style="margin-bottom:16px"><span style="font-size:0.8rem;color:var(--text-muted)">Signed in as <strong style="color:var(--accent)">' + JH.esc(state.myName) + '</strong></span></div>';
+    wrap.innerHTML = '<div id="name-display" style="margin-bottom:16px"><span style="font-size:0.8rem;color:var(--text-muted)">Signed in as <strong style="color:var(--accent)">' + JH.esc(displayName) + '</strong></span></div>';
   }
 
   function populateNameSelect() {
     nameSelect.innerHTML = '<option value="">Select your name...</option>';
     approvedMembers.forEach(function (m) {
-      var name = m['Playa Name'] || m['Name'] || '';
-      if (!name) return;
+      var label = (m.playa_name || m.name || m.email || '');
+      if (!label) return;
       var opt = document.createElement('option');
-      opt.value = name;
-      opt.textContent = name;
+      opt.value = m.email;
+      opt.textContent = label;
       nameSelect.appendChild(opt);
     });
   }
 
-  if (state.myName) {
+  // If authenticated user is in approved members list, proceed directly
+  var meInList = approvedMembers.find(function (m) { return (m.email || '') === state.myEmail; });
+  if (meInList) {
     nameModal.classList.remove('active');
     renderNameDisplay();
   } else {
@@ -88,7 +78,7 @@
   nameConfirmBtn.addEventListener('click', function () {
     var val = nameSelect.value;
     if (!val) return;
-    state.myName = val;
+    state.myEmail = val;
     nameModal.classList.remove('active');
     renderNameDisplay();
     render();
@@ -100,64 +90,65 @@
     var res = await JH.apiFetch('/api/logistics', {});
     if (!res.ok) { console.error('logistics fetch failed'); return; }
     var data = await res.json();
-    state.logistics = data.logistics || [];
+    state.members = data.members || [];
   }
 
   // ── My Info panel ─────────────────────────────────────────────────────────
 
   function renderMyInfo() {
     var wrap = document.getElementById('my-info-content');
-    var who = activeName();
-    if (!who) {
+    var email = activeEmail();
+    if (!email) {
       wrap.innerHTML = '<div class="empty-state">Select your name to fill in your info.</div>';
       return;
     }
 
-    var found = findLogisticsRow(who);
-    var row = found.row || {};
-    var hasData = row['ArrivalDate'] || row['DepartureDate'];
+    var member = findMember(email);
+    var log = (member && member.logistics) ? member.logistics : {};
+    var displayName = member ? (member.playa_name || member.name || email) : email;
+    var hasData = log.arrival_date || log.departure_date;
 
     var html = '';
-    if (state.editingMember) {
-      html += '<div class="editing-banner"><span>Editing <strong>' + JH.esc(state.editingMember) + '</strong></span><a id="back-to-me">\u2190 Back to my info</a></div>';
+    if (state.editingEmail) {
+      html += '<div class="editing-banner"><span>Editing <strong>' + JH.esc(displayName) + '</strong></span><a id="back-to-me">← Back to my info</a></div>';
     }
     if (!hasData) {
       html += '<div style="background:rgba(232,168,76,0.1);border:1px solid var(--accent);border-radius:8px;padding:12px 16px;margin-bottom:16px;font-size:0.85rem;color:var(--text)">';
-      html += '<strong style="color:var(--accent)">Hey ' + JH.esc(who) + '!</strong> We don\'t have arrival info yet. Please fill in the form below so we can plan meals and pickups.';
+      html += '<strong style="color:var(--accent)">Hey ' + JH.esc(displayName) + '!</strong> We don\'t have arrival info yet. Please fill in the form below so we can plan meals and pickups.';
       html += '</div>';
     }
     html += '<form id="logistics-form">';
-    html += '<div class="form-row"><label>Arrival Date</label><input type="text" id="f-arrival" placeholder="dd/mm/yyyy" value="' + JH.esc(row['ArrivalDate'] || '') + '"></div>';
-    html += '<div class="form-row"><label>Arriving at (time)</label><input type="text" id="f-arrival-time" placeholder="HH:MM" value="' + JH.esc(row['ArrivalTime'] || '') + '"><div class="form-hint">So we know how many mouths to feed!</div></div>';
+    html += '<div class="form-row"><label>Arrival Date</label><input type="text" id="f-arrival" placeholder="dd/mm/yyyy" value="' + JH.esc(log.arrival_date || '') + '"></div>';
+    html += '<div class="form-row"><label>Arriving at (time)</label><input type="text" id="f-arrival-time" placeholder="HH:MM" value="' + JH.esc(log.arrival_time || '') + '"><div class="form-hint">So we know how many mouths to feed!</div></div>';
     html += '<div class="form-row"><label>How are you getting there?</label><select id="f-transport">';
     ['', 'vehicle', 'bus', 'train', 'ride-share', 'other'].forEach(function (opt) {
-      var selected = (row['Transport'] || '') === opt ? ' selected' : '';
+      var selected = (log.transport || '') === opt ? ' selected' : '';
       var label = opt ? opt.charAt(0).toUpperCase() + opt.slice(1) : 'Select...';
       html += '<option value="' + JH.esc(opt) + '"' + selected + '>' + label + '</option>';
     });
     html += '</select></div>';
-    var showPickup = row['Transport'] === 'train';
+    var showPickup = log.transport === 'train';
     html += '<div class="form-row pickup-row' + (showPickup ? ' visible' : '') + '" id="pickup-row"><label>Would you like to be picked up?</label><select id="f-pickup">';
     ['', 'yes', 'no'].forEach(function (opt) {
-      var selected = (row['NeedsPickup'] || '') === opt ? ' selected' : '';
+      var selected = (log.needs_pickup || '') === opt ? ' selected' : '';
       var label = opt === 'yes' ? 'Yes please!' : opt === 'no' ? 'No, I\'ll manage' : 'Select...';
       html += '<option value="' + JH.esc(opt) + '"' + selected + '>' + label + '</option>';
     });
     html += '</select></div>';
-    html += '<div class="form-row"><label>Departure Date</label><input type="text" id="f-departure" placeholder="dd/mm/yyyy" value="' + JH.esc(row['DepartureDate'] || '') + '"></div>';
+    html += '<div class="form-row"><label>Departure Date</label><input type="text" id="f-departure" placeholder="dd/mm/yyyy" value="' + JH.esc(log.departure_date || '') + '"></div>';
     html += '<div class="form-row"><label>Camping Type</label><select id="f-camping">';
     ['', 'tent', 'caravan', 'out-of-camp'].forEach(function (opt) {
-      var selected = (row['CampingType'] || '') === opt ? ' selected' : '';
+      var selected = (log.camping_type || '') === opt ? ' selected' : '';
       var label = opt === 'caravan' ? 'Caravan' : (opt ? opt.charAt(0).toUpperCase() + opt.slice(1) : 'Select...');
       html += '<option value="' + JH.esc(opt) + '"' + selected + '>' + label + '</option>';
     });
     html += '</select></div>';
-    var showSize = row['CampingType'] === 'tent' || row['CampingType'] === 'caravan';
-    html += '<div class="form-row tent-size-row' + (showSize ? ' visible' : '') + '" id="tent-size-row"><label>Size</label><input type="text" id="f-tent-size" placeholder="e.g. 2-person, 4x4m" value="' + JH.esc(row['TentSize'] || '') + '"></div>';
+    var showSize = log.camping_type === 'tent' || log.camping_type === 'caravan';
+    html += '<div class="form-row tent-size-row' + (showSize ? ' visible' : '') + '" id="tent-size-row"><label>Size</label><input type="text" id="f-tent-size" placeholder="e.g. 2-person, 4x4m" value="' + JH.esc(log.tent_size || '') + '"></div>';
     html += '<div class="form-row"><label>NoOrg duty days</label>';
-    html += '<input type="text" id="f-noorg" placeholder="Pick one or more days" value="' + JH.esc(row['NoOrgDates'] || '') + '">';
-    html += '<div class="form-hint">Days you\'re on genereal event crew \u2014 barrio setup tasks won\'t be assigned to you on these days.</div></div>';
-    html += '<div class="form-row"><label>Notes</label><textarea id="f-notes" placeholder="Anything else the team should know...">' + JH.esc(row['Notes'] || '') + '</textarea></div>';
+    html += '<input type="text" id="f-noorg" placeholder="Pick one or more days" value="' + JH.esc(log.no_org_dates || '') + '">';
+    html += '<div class="form-hint">Days you\'re on general event crew — barrio setup tasks won\'t be assigned to you on these days.</div></div>';
+    html += '<div class="form-row"><label>Notes</label><textarea id="f-notes" placeholder="Anything else the team should know...">' + JH.esc(log.notes || '') + '</textarea></div>';
     html += '<div style="display:flex;align-items:center">';
     html += '<button type="submit" class="btn-primary" id="save-btn">Save</button>';
     html += '<span class="save-feedback" id="save-feedback">Saved!</span>';
@@ -170,37 +161,24 @@
     if (backLink) {
       backLink.addEventListener('click', function (e) {
         e.preventDefault();
-        state.editingMember = null;
+        state.editingEmail = null;
         renderMyInfo();
       });
     }
 
-    // Init Flatpickr for date/time inputs
     JH.initDate(document.getElementById('f-arrival'));
     JH.initDate(document.getElementById('f-departure'));
     JH.initTime(document.getElementById('f-arrival-time'));
     var noorgEl = document.getElementById('f-noorg');
-    if (noorgEl) {
-      JH.initDate(noorgEl, { mode: 'multiple', conjunction: ',' });
-    }
+    if (noorgEl) JH.initDate(noorgEl, { mode: 'multiple', conjunction: ',' });
 
-    // Toggle tent size field
     document.getElementById('f-camping').addEventListener('change', function () {
       var sizeRow = document.getElementById('tent-size-row');
-      if (this.value === 'tent' || this.value === 'caravan') {
-        sizeRow.classList.add('visible');
-      } else {
-        sizeRow.classList.remove('visible');
-      }
+      sizeRow.classList.toggle('visible', this.value === 'tent' || this.value === 'caravan');
     });
 
     document.getElementById('f-transport').addEventListener('change', function () {
-      var pickupRow = document.getElementById('pickup-row');
-      if (this.value === 'train') {
-        pickupRow.classList.add('visible');
-      } else {
-        pickupRow.classList.remove('visible');
-      }
+      document.getElementById('pickup-row').classList.toggle('visible', this.value === 'train');
     });
 
     document.getElementById('logistics-form').addEventListener('submit', async function (e) {
@@ -209,35 +187,40 @@
       btn.textContent = 'Saving...';
       btn.disabled = true;
 
+      var pickupEl = document.getElementById('f-pickup');
+      var tentEl = document.getElementById('f-tent-size');
+      var noorgEl2 = document.getElementById('f-noorg');
+
       var res = await JH.apiFetch('/api/logistics', {
         action: 'upsert',
-        memberName: findLogisticsRow(activeName()).key,
-        arrivalDate: document.getElementById('f-arrival').value,
-        arrivalTime: document.getElementById('f-arrival-time').value,
-        transport: document.getElementById('f-transport').value,
-        needsPickup: document.getElementById('f-pickup') ? document.getElementById('f-pickup').value : '',
-        departureDate: document.getElementById('f-departure').value,
-        campingType: document.getElementById('f-camping').value,
-        tentSize: document.getElementById('f-tent-size') ? document.getElementById('f-tent-size').value : '',
-        notes: document.getElementById('f-notes').value,
-        noOrgDates: document.getElementById('f-noorg') ? document.getElementById('f-noorg').value : '',
+        email: email,
+        logistics_data: {
+          arrival_date: document.getElementById('f-arrival').value,
+          arrival_time: document.getElementById('f-arrival-time').value,
+          transport: document.getElementById('f-transport').value,
+          needs_pickup: pickupEl ? pickupEl.value : '',
+          departure_date: document.getElementById('f-departure').value,
+          camping_type: document.getElementById('f-camping').value,
+          tent_size: tentEl ? tentEl.value : '',
+          notes: document.getElementById('f-notes').value,
+          no_org_dates: noorgEl2 ? noorgEl2.value : '',
+        },
       });
 
+      btn.textContent = 'Save';
+      btn.disabled = false;
+
       if (!res.ok) {
-        btn.textContent = 'Save';
-        btn.disabled = false;
         alert('Save failed. Please try again.');
         return;
       }
 
       var feedback = document.getElementById('save-feedback');
       feedback.classList.add('visible');
-      btn.textContent = 'Save';
-      btn.disabled = false;
       setTimeout(function () { feedback.classList.remove('visible'); }, 2000);
 
       await fetchData();
-      if (state.editingMember) state.editingMember = null;
+      if (state.editingEmail) state.editingEmail = null;
       renderAllMembers();
       renderMyInfo();
     });
@@ -253,23 +236,22 @@
       return;
     }
 
-    // Build a map of logistics rows by member name
-    var logMap = {};
-    state.logistics.forEach(function (r) {
-      logMap[r['MemberName']] = r;
+    // Build a map of logistics by email from the API-enriched members list
+    var logByEmail = {};
+    state.members.forEach(function (m) {
+      logByEmail[m.email] = m.logistics || {};
     });
 
-    // Sort approved members by arrival date (members with a date first, then alphabetically)
     var sorted = approvedMembers.slice().sort(function (a, b) {
-      var nameA = a['Playa Name'] || a['Name'] || '';
-      var nameB = b['Playa Name'] || b['Name'] || '';
-      var rowA = logMap[nameA] || logMap[a['Name']];
-      var rowB = logMap[nameB] || logMap[b['Name']];
-      var dateA = rowA ? (rowA['ArrivalDate'] || '') : '';
-      var dateB = rowB ? (rowB['ArrivalDate'] || '') : '';
+      var logA = logByEmail[a.email] || {};
+      var logB = logByEmail[b.email] || {};
+      var dateA = logA.arrival_date || '';
+      var dateB = logB.arrival_date || '';
       if (dateA && dateB) return dateA < dateB ? -1 : dateA > dateB ? 1 : 0;
       if (dateA) return -1;
       if (dateB) return 1;
+      var nameA = a.playa_name || a.name || '';
+      var nameB = b.playa_name || b.name || '';
       return nameA < nameB ? -1 : nameA > nameB ? 1 : 0;
     });
 
@@ -278,34 +260,34 @@
     html += '</tr></thead><tbody>';
 
     sorted.forEach(function (m) {
-      var name = m['Playa Name'] || m['Name'] || '';
-      if (!name) return;
-      var row = logMap[name] || logMap[m['Name']];
-      var isMe = state.myName && name === state.myName;
+      var name = m.playa_name || m.name || m.email || '';
+      var log = logByEmail[m.email] || {};
+      var hasLog = log.arrival_date || log.departure_date;
+      var isMe = state.myEmail && m.email === state.myEmail;
       var rowClass = isMe ? ' class="my-row"' : '';
 
       html += '<tr' + rowClass + '>';
       var editBtn = '';
       if (JH.isAdmin()) {
-        editBtn = '<button class="edit-pencil" data-name="' + JH.esc(m['Playa Name'] || m['Name'] || '') + '" title="Edit logistics">\u270e</button>';
+        editBtn = '<button class="edit-pencil" data-email="' + JH.esc(m.email) + '" title="Edit logistics">✎</button>';
       }
       html += '<td>' + editBtn + '<strong>' + JH.esc(name) + (isMe ? ' <span style="color:var(--accent);font-size:0.75rem">(you)</span>' : '') + '</strong></td>';
 
-      if (row) {
-        html += '<td>' + (row['ArrivalDate'] ? JH.formatDate(row['ArrivalDate']) : '<span class="not-filled">—</span>') + '</td>';
-        html += '<td>' + (row['ArrivalTime'] ? JH.esc(row['ArrivalTime']) : '<span class="not-filled">—</span>') + '</td>';
-        html += '<td>' + (row['Transport'] ? JH.esc(row['Transport']) : '<span class="not-filled">—</span>') + '</td>';
-        html += '<td>' + (row['NeedsPickup'] ? JH.esc(row['NeedsPickup']) : '<span class="not-filled">—</span>') + '</td>';
-        html += '<td>' + (row['DepartureDate'] ? JH.formatDate(row['DepartureDate']) : '<span class="not-filled">—</span>') + '</td>';
-        html += '<td>' + campBadge(row['CampingType']) + '</td>';
-        html += '<td>' + (row['TentSize'] ? JH.esc(row['TentSize']) : '<span class="not-filled">—</span>') + '</td>';
-        var noorgList = (row['NoOrgDates'] || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+      if (hasLog) {
+        html += '<td>' + (log.arrival_date ? JH.formatDate(log.arrival_date) : '<span class="not-filled">—</span>') + '</td>';
+        html += '<td>' + (log.arrival_time ? JH.esc(log.arrival_time) : '<span class="not-filled">—</span>') + '</td>';
+        html += '<td>' + (log.transport ? JH.esc(log.transport) : '<span class="not-filled">—</span>') + '</td>';
+        html += '<td>' + (log.needs_pickup ? JH.esc(log.needs_pickup) : '<span class="not-filled">—</span>') + '</td>';
+        html += '<td>' + (log.departure_date ? JH.formatDate(log.departure_date) : '<span class="not-filled">—</span>') + '</td>';
+        html += '<td>' + campBadge(log.camping_type) + '</td>';
+        html += '<td>' + (log.tent_size ? JH.esc(log.tent_size) : '<span class="not-filled">—</span>') + '</td>';
+        var noorgList = (log.no_org_dates || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
         if (noorgList.length) {
           html += '<td>' + noorgList.map(function (d) { return JH.esc(formatNoOrgDate(d)); }).join('<br>') + '</td>';
         } else {
-          html += '<td><span class="not-filled">\u2014</span></td>';
+          html += '<td><span class="not-filled">—</span></td>';
         }
-        html += '<td>' + (row['Notes'] ? JH.esc(row['Notes']) : '<span class="not-filled">—</span>') + '</td>';
+        html += '<td>' + (log.notes ? JH.esc(log.notes) : '<span class="not-filled">—</span>') + '</td>';
       } else {
         html += '<td colspan="9"><span class="not-filled">Not filled in yet</span></td>';
       }
@@ -320,9 +302,9 @@
       wrap.querySelectorAll('.edit-pencil').forEach(function (btn) {
         btn.addEventListener('click', function (e) {
           e.stopPropagation();
-          var who = btn.getAttribute('data-name');
-          if (!who) { alert('Member has no name set — cannot edit'); return; }
-          state.editingMember = who;
+          var targetEmail = btn.getAttribute('data-email');
+          if (!targetEmail) return;
+          state.editingEmail = targetEmail;
           renderMyInfo();
           document.getElementById('my-info-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
@@ -340,6 +322,6 @@
 
   // ── Init ──────────────────────────────────────────────────────────────────
 
-  if (state.myName) render();
+  if (meInList) render();
 
 })();

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Forms - Peach Please Admin</title>
+  <meta name="access" content="admin">
+  <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/admin.css">
+  <style>
+    .forms-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    .forms-table th { text-align: left; padding: 8px 12px; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); border-bottom: 1px solid var(--border); font-weight: 600; white-space: nowrap; }
+    .forms-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    .forms-table tr:hover td { background: var(--surface2); }
+    .form-status { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+    .form-status.open { background: rgba(76,175,80,0.15); color: #4caf50; border: 1px solid #4caf50; }
+    .form-status.closed { background: rgba(244,67,54,0.12); color: #f44336; border: 1px solid #f44336; }
+    .form-status.draft { background: rgba(158,158,158,0.12); color: #9e9e9e; border: 1px solid #9e9e9e; }
+    .core-badge { display: inline-block; padding: 2px 7px; border-radius: 10px; font-size: 0.68rem; font-weight: 600; background: rgba(240,112,64,0.12); color: var(--accent); border: 1px solid var(--accent); margin-left: 6px; }
+    .action-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn-xs { padding: 3px 10px; border-radius: 5px; font-size: 0.75rem; font-weight: 600; cursor: pointer; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: var(--body); white-space: nowrap; }
+    .btn-xs:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-xs.danger:hover { border-color: #f44336; color: #f44336; }
+    .btn-xs.primary { background: var(--accent); color: #0a0a0a; border-color: var(--accent); }
+    .btn-xs.primary:hover { opacity: 0.85; }
+    /* Modal */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.72); z-index: 100; justify-content: center; align-items: flex-start; padding-top: 40px; }
+    .modal-overlay.active { display: flex; }
+    .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; width: 90%; max-width: 760px; max-height: 85vh; overflow-y: auto; padding: 28px; }
+    .modal h2 { font-family: var(--heading); color: var(--accent); margin: 0 0 20px; display: flex; justify-content: space-between; align-items: center; font-size: 1.1rem; }
+    .modal-close { background: none; border: none; color: var(--text-muted); font-size: 1.5rem; cursor: pointer; }
+    .modal-close:hover { color: var(--text); }
+    .form-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
+    .form-row label { font-size: 0.75rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+    .form-row input, .form-row textarea, .form-row select { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-family: var(--body); font-size: 0.87rem; padding: 7px 10px; box-sizing: border-box; width: 100%; }
+    .form-row input:focus, .form-row textarea:focus, .form-row select:focus { border-color: var(--accent); outline: none; }
+    .form-row textarea { min-height: 64px; resize: vertical; }
+    /* Field cards */
+    .field-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+    .field-card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+    .field-card.core-field { border-color: rgba(240,112,64,0.3); }
+    .field-card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .field-card-header strong { font-size: 0.85rem; flex: 1; }
+    .field-type-badge { font-size: 0.7rem; color: var(--text-muted); background: var(--surface2); padding: 1px 7px; border-radius: 8px; }
+    .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .field-grid .form-row { margin-bottom: 0; }
+    .field-options-row { margin-top: 8px; }
+    .required-check { display: flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--text-muted); cursor: pointer; }
+    .required-check input { width: auto; }
+    .add-field-btn { width: 100%; padding: 8px; background: none; border: 1px dashed var(--border); border-radius: 8px; color: var(--text-muted); cursor: pointer; font-size: 0.85rem; margin-top: 4px; }
+    .add-field-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .modal-actions { display: flex; gap: 10px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); align-items: center; }
+    .btn-primary { padding: 0.5rem 1.4rem; background: var(--accent); border: none; border-radius: 6px; color: #0a0a0a; font-family: var(--heading); font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+    .btn-primary:hover { opacity: 0.9; }
+    .btn-primary:disabled { opacity: 0.5; cursor: default; }
+    .btn-secondary { padding: 0.5rem 1.2rem; background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--text-muted); font-family: var(--heading); font-size: 0.85rem; cursor: pointer; }
+    .save-msg { font-size: 0.82rem; margin-left: auto; }
+    /* Responses */
+    .resp-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    .resp-table th { text-align: left; padding: 6px 10px; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-muted); border-bottom: 1px solid var(--border); font-weight: 600; }
+    .resp-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .resp-table tr:hover td { background: var(--surface2); cursor: pointer; }
+    .resp-detail { background: var(--bg); border-radius: 8px; padding: 14px; margin-top: 10px; font-size: 0.82rem; display: none; }
+    .resp-detail.active { display: block; }
+    .resp-detail-row { display: grid; grid-template-columns: 160px 1fr; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--border); }
+    .resp-detail-row:last-child { border-bottom: none; }
+    .resp-key { color: var(--text-muted); font-size: 0.78rem; }
+    .resp-val { word-break: break-word; white-space: pre-wrap; }
+    .empty-state { color: var(--text-muted); padding: 24px; text-align: center; font-size: 0.9rem; }
+    .core-notice { background: rgba(240,112,64,0.08); border: 1px solid rgba(240,112,64,0.3); border-radius: 8px; padding: 10px 14px; font-size: 0.82rem; color: var(--text-muted); margin-bottom: 16px; }
+    .share-url { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; font-family: var(--mono); font-size: 0.8rem; color: var(--accent); word-break: break-all; margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+<nav class="sidebar"></nav>
+<div class="main">
+  <div class="page-header" style="display:flex;align-items:center;justify-content:space-between;">
+    <div>
+      <h1><span class="icon">&#128220;</span> Forms</h1>
+      <div class="subtitle">Create and manage forms, polls, and surveys</div>
+    </div>
+    <button id="new-form-btn" class="btn-primary">+ New Form</button>
+  </div>
+
+  <div class="panel">
+    <div id="forms-list-wrap"><div class="empty-state">Loading...</div></div>
+  </div>
+</div>
+
+<!-- Form editor modal -->
+<div class="modal-overlay" id="editorOverlay">
+  <div class="modal">
+    <h2>
+      <span id="editor-title">Form Editor</span>
+      <button class="modal-close" id="editorClose">&times;</button>
+    </h2>
+    <div id="editor-core-notice" class="core-notice" style="display:none">
+      &#128274; This is a core form — its built-in fields are managed in the schema and can't be removed here. You can add extra fields below that will be stored alongside responses.
+    </div>
+    <div class="form-row">
+      <label>Title</label>
+      <input id="editor-form-title" type="text" placeholder="e.g. Availability Poll — June">
+    </div>
+    <div class="form-row">
+      <label>Description</label>
+      <textarea id="editor-form-desc" placeholder="Optional intro text shown above the form"></textarea>
+    </div>
+    <div class="form-row">
+      <label>Status</label>
+      <select id="editor-form-status">
+        <option value="open">Open</option>
+        <option value="closed">Closed</option>
+        <option value="draft">Draft</option>
+      </select>
+    </div>
+
+    <div style="margin-top:4px;margin-bottom:8px">
+      <div style="font-size:0.75rem;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:10px">Fields</div>
+      <div id="field-list" class="field-list"></div>
+      <button class="add-field-btn" id="add-field-btn">+ Add Field</button>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-primary" id="editor-save-btn">Save Form</button>
+      <button class="btn-secondary" id="editorCancel">Cancel</button>
+      <span class="save-msg" id="editor-msg"></span>
+    </div>
+  </div>
+</div>
+
+<!-- Responses modal -->
+<div class="modal-overlay" id="responsesOverlay">
+  <div class="modal" style="max-width:900px">
+    <h2>
+      <span id="responses-title">Responses</span>
+      <button class="modal-close" id="responsesClose">&times;</button>
+    </h2>
+    <div id="responses-share" style="margin-bottom:12px;display:none">
+      <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:4px">Public form URL</div>
+      <div id="responses-url" class="share-url"></div>
+      <button class="btn-xs" id="responses-copy-link" style="margin-top:4px">Copy Link</button>
+    </div>
+    <div id="responses-wrap"><div class="empty-state">Loading...</div></div>
+    <div id="response-detail" class="resp-detail"></div>
+  </div>
+</div>
+
+<script src="/assets/js/admin-auth.js"></script>
+<script src="/assets/js/admin-forms.js"></script>
+</body>
+</html>

@@ -20,7 +20,7 @@ app.get('/api/auth-start', (req, res) => {
   const clientId = process.env.NEXTCLOUD_CLIENT_ID;
   const redirectUri = encodeURIComponent(`${process.env.SITE_URL}/api/auth-callback`);
   if (!ncUrl || !clientId) return res.status(500).send('Nextcloud OAuth not configured');
-  res.redirect(`${ncUrl}/apps/oauth2/authorize?client_id=${clientId}&redirect_uri=${redirectUri}&response_type=code`);
+  res.redirect(`${ncUrl}/index.php/apps/oauth2/authorize?client_id=${clientId}&redirect_uri=${redirectUri}&response_type=code`);
 });
 
 // ── Nextcloud OAuth2 callback ─────────────────────────────────────────────────
@@ -35,7 +35,7 @@ app.get('/api/auth-callback', async (req, res) => {
     const { query } = await import('./api/_lib/db.js');
 
     const ncUrl = process.env.NEXTCLOUD_URL;
-    const tokenRes = await fetch(`${ncUrl}/apps/oauth2/api/v1/token`, {
+    const tokenRes = await fetch(`${ncUrl}/index.php/apps/oauth2/api/v1/token`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
@@ -82,18 +82,21 @@ app.get('/api/auth-callback', async (req, res) => {
 });
 
 // ── API routes ────────────────────────────────────────────────────────────────
-const apiFiles = ['auth', 'budget', 'drinks', 'events', 'inventory', 'logistics', 'meals', 'members', 'register', 'roles', 'shifts', 'timeline'];
+const apiFiles = ['auth', 'budget', 'drinks', 'events', 'forms', 'inventory', 'logistics', 'meals', 'members', 'onboard', 'register', 'roles', 'shifts', 'timeline'];
 
 for (const name of apiFiles) {
   const mod = await import(`./api/${name}.js`);
-  app.post(`/api/${name}`, async (req, res) => {
+  const handler = async (req, res) => {
     try {
       await mod.default(req, res);
     } catch (e) {
       console.error(`API error [${name}]:`, e);
       if (!res.headersSent) res.status(500).json({ error: 'Internal server error' });
     }
-  });
+  };
+  app.post(`/api/${name}`, handler);
+  // forms supports GET for public form fetch
+  if (name === 'forms') app.get(`/api/${name}`, handler);
 }
 
 // ── Vercel-style rewrites ─────────────────────────────────────────────────────
@@ -112,7 +115,11 @@ const rewrites = [
   ['/admin/timeline', '/admin/timeline.html'],
   ['/admin/profile', '/admin/profile.html'],
   ['/admin/build', '/admin/build.html'],
+  ['/admin/info', '/admin/info.html'],
+  ['/admin/forms', '/admin/forms.html'],
   ['/apply', '/apply.html'],
+  ['/onboard', '/onboard.html'],
+  ['/form', '/form.html'],
 ];
 
 for (const [source, dest] of rewrites) {

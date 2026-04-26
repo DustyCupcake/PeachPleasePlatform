@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Peach Please</title>
+  <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/forms.css">
+</head>
+<body>
+  <div class="form-container">
+    <div class="form-header">
+      <img src="/images/logo.png" alt="Peach Please">
+      <h1 id="formTitle">Peach Please</h1>
+    </div>
+
+    <div id="errorMsg" class="message error"></div>
+
+    <div id="thankYou" class="thank-you">
+      <h2>Submitted!</h2>
+      <p>Thanks for filling this out. 🍑</p>
+    </div>
+
+    <div id="formContainer"></div>
+    <button type="button" class="submit-btn" id="submitBtn" style="display:none">Submit</button>
+  </div>
+
+  <script src="/assets/js/form-renderer.js"></script>
+  <script>
+  (async function() {
+    var errorMsg = document.getElementById('errorMsg');
+    var submitBtn = document.getElementById('submitBtn');
+    var formContainer = document.getElementById('formContainer');
+    var formConfig = null;
+
+    function showError(msg) {
+      errorMsg.textContent = msg;
+      errorMsg.style.display = 'block';
+    }
+
+    var formId = new URLSearchParams(window.location.search).get('id');
+    if (!formId) {
+      showError('No form specified. Please use a valid form link.');
+      return;
+    }
+
+    try {
+      var res = await fetch('/api/forms?id=' + encodeURIComponent(formId));
+      if (!res.ok) {
+        var err = await res.json().catch(function() { return {}; });
+        showError(err.error || 'Form not found or unavailable.');
+        return;
+      }
+      var data = await res.json();
+      formConfig = data.form;
+    } catch (e) {
+      showError('Could not load the form. Please try again later.');
+      return;
+    }
+
+    document.title = formConfig.title + ' — Peach Please';
+    document.getElementById('formTitle').textContent = formConfig.title;
+    if (formConfig.description) {
+      var desc = document.createElement('p');
+      desc.textContent = formConfig.description;
+      document.querySelector('.form-header').appendChild(desc);
+    }
+
+    // Build sections (generic forms use sectionBreak markers, or single section)
+    var fields = formConfig.fields || [];
+    var hasSectionBreaks = fields.some(function(f) { return f.sectionBreak; });
+    var sections;
+    if (hasSectionBreaks) {
+      sections = FormRenderer.groupIntoSections(fields);
+    } else {
+      sections = [{ id: 'main', title: '', fields: fields }];
+    }
+
+    FormRenderer.render(formConfig, formContainer, { sections: sections });
+    submitBtn.style.display = 'block';
+
+    submitBtn.addEventListener('click', async function() {
+      errorMsg.style.display = 'none';
+
+      var errors = FormRenderer.validate(formContainer);
+      if (errors.length > 0) {
+        showError(errors[0]);
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Submitting...';
+
+      var collected = FormRenderer.collect(formContainer, fields);
+      // Flatten all sections into a single data object for ad-hoc forms
+      var flatData = Object.assign({}, collected.columns);
+      Object.values(collected.sections).forEach(function(sec) { Object.assign(flatData, sec); });
+
+      try {
+        var submitRes = await fetch('/api/forms', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'submit', form_id: formId, data: flatData }),
+        });
+        if (!submitRes.ok) {
+          var submitErr = await submitRes.json().catch(function() { return {}; });
+          throw new Error(submitErr.error || 'Submission failed. Please try again.');
+        }
+        formContainer.style.display = 'none';
+        submitBtn.style.display = 'none';
+        document.querySelector('.form-header').style.display = 'none';
+        document.getElementById('thankYou').style.display = 'block';
+      } catch (err) {
+        showError(err.message);
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Submit';
+      }
+    });
+  })();
+  </script>
+</body>
+</html>

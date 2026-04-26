@@ -5,41 +5,38 @@ export default async function handler(req, res) {
 
   const b = req.body || {};
 
-  if (!b.name || !b.email) return res.status(400).json({ error: 'Name and Email are required' });
+  if (!b.name || !b.email) return res.status(400).json({ error: 'Name and email are required' });
   if (!b.email.includes('@') || !b.email.includes('.')) return res.status(400).json({ error: 'Invalid email format' });
+
+  // Check for existing application
+  const existing = await query('SELECT email FROM members WHERE email = $1', [b.email.toLowerCase().trim()]);
+  if (existing.rows[0]) return res.status(409).json({ error: 'An application with this email already exists.' });
+
+  // Core columns extracted; everything else goes into application_data JSONB
+  const { name, email, telegram, ...rest } = b;
+
+  // Remove fields that are not application data
+  const { _source, ...appFields } = rest;
 
   try {
     await query(
-      `INSERT INTO members (
-        email, name, playa_name, phone, telegram, contact_methods, contact_other,
-        location, nationality, gender, age, language, other_languages,
-        first_burn, first_elsewhere, know_core_team, leave_no_trace, consent,
-        why_elsewhere, background, art_project, skills, lift_kg, deepest_secrets,
-        talents, has_ticket, can_build, has_car, moving_car, other_camp,
-        volunteer, how_heard, special_needs, needs_description, status
-      ) VALUES (
-        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,
-        $19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,'Pending'
-      )
-      ON CONFLICT (email) DO NOTHING`,
+      `INSERT INTO members (email, name, playa_name, telegram, status, application_data)
+       VALUES ($1, $2, $3, $4, 'Pending', $5)`,
       [
-        b.email, b.name, b.playaName||'', b.phone||'', b.telegram||'',
-        b.contactMethods||'', b.contactOther||'', b.location||'', b.nationality||'',
-        b.gender||'', b.age||'', b.language||'', b.otherLanguages||'',
-        b.firstBurn||'', b.firstElsewhere||'', b.knowCoreTeam||'', b.leaveNoTrace||'',
-        b.consent||'', b.whyElsewhere||'', b.background||'', b.artProject||'',
-        b.skills||'', b.liftKg||'', b.deepestSecrets||'', b.talents||'',
-        b.hasTicket||'', b.canBuild||'', b.hasCar||'', b.movingCar||'',
-        b.otherCamp||'', b.volunteer||'', b.howHeard||'', b.specialNeeds||'',
-        b.needsDescription||'',
+        email.toLowerCase().trim(),
+        name.trim(),
+        b.playa_name || b.playaName || '',
+        telegram || '',
+        appFields,
       ]
     );
 
     if (process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID) {
       try {
+        const displayName = b.playa_name || b.playaName || name || 'Unknown';
         const tgBody = {
           chat_id: process.env.TELEGRAM_CHAT_ID,
-          text: `New application from ${b.playaName || b.name || 'Unknown'}`,
+          text: `New application from ${displayName}`,
         };
         if (process.env.TELEGRAM_TOPIC_ID) tgBody.message_thread_id = parseInt(process.env.TELEGRAM_TOPIC_ID);
         await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
@@ -55,6 +52,6 @@ export default async function handler(req, res) {
     return res.status(200).json({ success: true });
   } catch (err) {
     console.error('Registration error:', err);
-    return res.status(500).json({ error: 'Failed to save registration' });
+    return res.status(500).json({ error: 'Failed to save application' });
   }
 }

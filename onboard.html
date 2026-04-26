@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Onboarding — Peach Please 2026</title>
+  <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/forms.css">
+</head>
+<body>
+  <div class="form-container">
+    <div class="form-header">
+      <img src="/images/logo.png" alt="Peach Please">
+      <h1>Peach Please</h1>
+      <h2>Onboarding</h2>
+    </div>
+
+    <div id="errorMsg" class="message error"></div>
+    <div id="infoMsg" class="message info"></div>
+    <div id="completedBanner" class="onboarding-banner" style="display:none"></div>
+
+    <div id="thankYou" class="thank-you">
+      <h2>You're all set!</h2>
+      <p>Thanks for completing your onboarding. See you on the playa! 🍑</p>
+    </div>
+
+    <div id="formContainer"></div>
+    <button type="button" class="submit-btn" id="submitBtn" style="display:none">Submit Onboarding</button>
+  </div>
+
+  <script src="/assets/js/form-renderer.js"></script>
+  <script>
+  (async function() {
+    var errorMsg   = document.getElementById('errorMsg');
+    var infoMsg    = document.getElementById('infoMsg');
+    var completedBanner = document.getElementById('completedBanner');
+    var submitBtn  = document.getElementById('submitBtn');
+    var formContainer = document.getElementById('formContainer');
+
+    function showError(msg) {
+      errorMsg.textContent = msg;
+      errorMsg.style.display = 'block';
+    }
+
+    // Parse token from URL
+    var token = new URLSearchParams(window.location.search).get('token');
+    if (!token) {
+      showError('This link is missing a token. Please ask an organiser for a new onboarding link.');
+      return;
+    }
+
+    // Verify token + get prefill data
+    var memberName, memberEmail, onboardingCompletedAt, formConfig;
+    try {
+      var [verifyRes, formRes] = await Promise.all([
+        fetch('/api/onboard', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'verify', token }),
+        }),
+        fetch('/api/forms?id=onboarding'),
+      ]);
+
+      if (!verifyRes.ok) {
+        var verifyErr = await verifyRes.json().catch(function() { return {}; });
+        showError(verifyErr.error || 'Invalid or expired link. Please ask an organiser for a new one.');
+        return;
+      }
+      var verifyData = await verifyRes.json();
+      memberName = verifyData.name;
+      memberEmail = verifyData.email;
+      onboardingCompletedAt = verifyData.onboarding_completed_at;
+
+      if (!formRes.ok) throw new Error('Could not load onboarding form');
+      var formData = await formRes.json();
+      formConfig = formData.form;
+    } catch (e) {
+      showError(e.message || 'Something went wrong. Please try again.');
+      return;
+    }
+
+    // Show already-completed banner (but still allow re-submission)
+    if (onboardingCompletedAt) {
+      var completedDate = new Date(onboardingCompletedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+      completedBanner.textContent = 'You completed onboarding on ' + completedDate + '. You can re-submit below to update your information.';
+      completedBanner.style.display = 'block';
+    }
+
+    // Update header description
+    if (formConfig.description) {
+      var descEl = document.createElement('p');
+      descEl.textContent = formConfig.description;
+      document.querySelector('.form-header').appendChild(descEl);
+    }
+
+    // Group fields into sections
+    var sections = buildOnboardingSections(formConfig.fields || []);
+    FormRenderer.render(formConfig, formContainer, {
+      sections: sections,
+      prefill: { name: memberName, email: memberEmail },
+      readonly: ['name', 'email'],
+    });
+
+    submitBtn.style.display = 'block';
+
+    submitBtn.addEventListener('click', async function() {
+      errorMsg.style.display = 'none';
+
+      var errors = FormRenderer.validate(formContainer);
+      if (errors.length > 0) {
+        showError(errors[0]);
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Submitting...';
+
+      var collected = FormRenderer.collect(formContainer, formConfig.fields || []);
+
+      // Separate health_data from onboarding_data
+      var onboardingData = collected.sections.onboarding_data || {};
+      var healthData = collected.sections.health_data || {};
+      var telegram = collected.columns.telegram || '';
+
+      try {
+        var res = await fetch('/api/onboard', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'submit',
+            token: token,
+            onboarding_data: onboardingData,
+            health_data: healthData,
+            telegram: telegram,
+          }),
+        });
+        if (!res.ok) {
+          var err = await res.json().catch(function() { return {}; });
+          throw new Error(err.error || 'Submission failed. Please try again.');
+        }
+        formContainer.style.display = 'none';
+        submitBtn.style.display = 'none';
+        completedBanner.style.display = 'none';
+        document.querySelector('.form-header').style.display = 'none';
+        document.getElementById('thankYou').style.display = 'block';
+      } catch (err) {
+        showError(err.message);
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Submit Onboarding';
+      }
+    });
+
+    function buildOnboardingSections(fields) {
+      var fieldMap = {};
+      fields.forEach(function(f) { fieldMap[f.id] = f; });
+
+      var sectionDefs = [
+        {
+          id: 'details',
+          title: 'Your Details',
+          fieldIds: ['name', 'preferred_username', 'email', 'telegram'],
+        },
+        {
+          id: 'planning',
+          title: 'Pre-Event Planning',
+          fieldIds: ['preplanning_availability'],
+        },
+        {
+          id: 'travel',
+          title: 'Getting There',
+          fieldIds: ['onboarding_arrival', 'onboarding_departure', 'transport', 'transport_room', 'transport_from'],
+        },
+        {
+          id: 'onsite',
+          title: 'At the Event',
+          fieldIds: ['sleeping', 'dietary', 'access_needs', 'allergies'],
+        },
+        {
+          id: 'health',
+          title: 'Emergency & Medical',
+          private: true,
+          fieldIds: ['legal_name', 'emergency_contact', 'emergency_phone', 'critical_meds', 'health_insurance'],
+        },
+      ];
+
+      return sectionDefs.map(function(sec) {
+        return {
+          id: sec.id,
+          title: sec.title,
+          private: !!sec.private,
+          fields: sec.fieldIds.map(function(id) { return fieldMap[id]; }).filter(Boolean),
+        };
+      }).filter(function(s) { return s.fields.length > 0; });
+    }
+  })();
+  </script>
+</body>
+</html>

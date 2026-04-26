@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Peach Please 2026</title>
+  <meta name="description" content="Queer sex-positive barrio at Elsewhere, Spain">
+  <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/public.css">
+</head>
+<body class="page-home">
+  <section class="hero">
+    <div class="hero-content">
+      <img src="/images/logo.png" alt="Peach Please" class="hero-logo">
+      <div class="hero-title">Peach Please</div>
+      <div class="hero-sub">Queer Sex-Positive Barrio &middot; Elsewhere 2026</div>
+      <p class="hero-desc">A rowdy, explicitly queer, sex-positive space. Third year on the playa.</p>
+      <a href="/apply" class="hero-cta">Apply for Membership</a>
+      <div class="hero-info">Spain &middot; Summer 2026</div>
+    </div>
+    <a href="/admin" class="member-login-btn" title="Member Login">Member Login</a>
+    <a href="#beat-who" class="scroll-arrow" aria-label="Scroll down">&#x25BE;</a>
+  </section>
+
+  <main class="home-content" id="home-beats"></main>
+
+  <div id="home-lightbox" class="home-lightbox" onclick="this.classList.remove('active')">
+    <img id="home-lightbox-img" alt="">
+  </div>
+
+  <script>
+  (function() {
+    var sections = [
+      {
+        id: 'beat-who',
+        side: 'left',
+        title: 'Who we are',
+        key: 'who',
+        content: '<p>Peach Please is a rowdy and randy group of folx who come together to create an explicitly queer, sex-positive space at Elsewhere. Now in our third year on the playa, we\'re an international mix of people who share a love of queerness, radical self-expression, and each other.</p>' +
+                 '<p>We welcome queer people of all flavours — and our allies who show up with genuine care and respect for the space we\'re building.</p>'
+      },
+      {
+        id: 'beat-what',
+        side: 'right',
+        title: 'What happens here',
+        key: 'what',
+        content: '<ul class="beat-list">' +
+          '<li>Workshops on queerness, pleasure, and self-expression</li>' +
+          '<li>Social and sexual gatherings in a consent-forward space</li>' +
+          '<li>An orgy space and cruising area</li>' +
+          '<li>A chill space to decompress and connect</li>' +
+          '<li>Nourishing plant-based meals</li>' +
+          '<li>A shaded, welcoming home on the playa</li>' +
+          '</ul>'
+      },
+      {
+        id: 'beat-join',
+        side: 'left',
+        title: 'Come join us',
+        key: 'join',
+        content: '<p>We\'re looking for people who want to be part of Peach Please for 2026. Active participation is what makes this space what it is — whether you\'re facilitating workshops, building the camp, cooking meals, or holding space for others.</p>' +
+                 '<p>Members get food (plant-based), water, shower access, shade, and a workspace. In return, we ask for real involvement and a sliding-scale barrio contribution.</p>' +
+                 '<p><a href="/apply" class="beat-cta">Apply for Membership</a></p>' +
+                 '<p class="beat-footnote">Peach Please is at <a href="https://nobodies.team">Elsewhere 2026</a> — a participatory burn event in Spain, summer 2026.</p>'
+      }
+    ];
+
+    function buildBeat(section, photos) {
+      var textDiv = '<div class="beat-text"><h2>' + section.title + '</h2>' + section.content + '</div>';
+      var photosHtml = (photos || []).map(function(url) {
+        return '<img src="' + url + '" alt="Peach Please moment" loading="lazy" class="beat-photo">';
+      }).join('');
+      var photosDiv = '<div class="beat-photos">' + photosHtml + '</div>';
+      var inner = section.side === 'right' ? (photosDiv + textDiv) : (textDiv + photosDiv);
+      return '<section class="beat beat-' + section.side + '" id="' + section.id + '">' + inner + '</section>';
+    }
+
+    fetch('/_data/home_photos.json')
+      .then(function(r) { return r.ok ? r.json() : {}; })
+      .catch(function() { return {}; })
+      .then(function(data) {
+        var container = document.getElementById('home-beats');
+        container.innerHTML = sections.map(function(s) { return buildBeat(s, data[s.key]); }).join('');
+
+        // Lightbox
+        var lb = document.getElementById('home-lightbox');
+        var lbImg = document.getElementById('home-lightbox-img');
+        document.querySelectorAll('.beat-photo').forEach(function(p) {
+          p.addEventListener('click', function() { lbImg.src = p.src; lb.classList.add('active'); });
+        });
+        document.addEventListener('keydown', function(e) { if (e.key === 'Escape') lb.classList.remove('active'); });
+      });
+  })();
+  </script>
+</body>
+</html>
