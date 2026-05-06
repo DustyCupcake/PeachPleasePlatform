@@ -241,6 +241,13 @@ table tbody tr:nth-child(even) td { background: rgba(255,255,255,0.012); }
 }
 .modal-close { background: none; border: none; color: var(--text-muted); font-size: 1.4rem; cursor: pointer; transition: color 0.15s; }
 .modal-close:hover { color: var(--text); }
+.mapping-table { width: 100%; border-collapse: collapse; }
+.mapping-table th { text-align: left; padding: 6px 10px; font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; border-bottom: 1px solid var(--border); font-family: var(--mono); font-weight: 500; }
+.mapping-table td { padding: 5px 10px; border-bottom: 1px solid var(--surface2); vertical-align: middle; }
+.mapping-table td:first-child { font-size: 0.82rem; color: var(--text); white-space: nowrap; width: 40%; }
+.mapping-table td:first-child small { display: block; font-size: 0.7rem; color: var(--text-muted); font-family: var(--mono); }
+.mapping-select { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 4px; color: var(--text); padding: 4px 6px; font-size: 0.8rem; font-family: var(--body); cursor: pointer; }
+.mapping-select.matched { border-color: var(--accent-dim); }
 .modal-body { display: flex; flex-direction: column; gap: 12px; }
 .modal-body label {
   font-family: var(--mono); font-size: 0.68rem; color: var(--text-muted);

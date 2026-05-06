@@ -408,21 +408,75 @@
     'has ticket': 'has_ticket', 'do you have a ticket': 'has_ticket',
     'can build': 'can_build', 'can strike': 'can_strike',
     'dietary': 'dietary', 'dietary requirements': 'dietary', 'dietary needs': 'dietary',
+    'do you have any dietary restrictions?': 'dietary',
     'access needs': 'access_needs', 'accessibility': 'access_needs',
+    'do you have any access needs?': 'access_needs',
     'allergies': 'allergies', 'medical allergies': 'allergies',
+    'do you have any allergies?': 'allergies',
     'sleeping': 'sleeping', 'sleeping arrangements': 'sleeping',
+    'where will you sleep?': 'sleeping',
     'legal name': 'legal_name', 'full legal name': 'legal_name',
     'emergency contact': 'emergency_contact', 'emergency contact name': 'emergency_contact',
     'emergency phone': 'emergency_phone', 'emergency contact phone': 'emergency_phone',
-    'emergency contact number': 'emergency_phone',
+    'emergency contact number': 'emergency_phone', 'emergency contact phone number': 'emergency_phone',
     'critical medications': 'critical_meds', 'medications': 'critical_meds',
-    'health insurance': 'health_insurance',
+    'health insurance': 'health_insurance', 'health insurance information': 'health_insurance',
+    'preferred username': 'preferred_username', 'username': 'preferred_username',
+    'pre-planning availability': 'preplanning_availability',
+    'pre-planning availability:': 'preplanning_availability',
+    'preplanning availability': 'preplanning_availability',
+    'pre planning availability': 'preplanning_availability',
+    'what day do you expect to arrive at the event?': 'onboarding_arrival',
+    'arrival day': 'onboarding_arrival', 'expected arrival': 'onboarding_arrival',
+    'when do you plan to leave site?': 'onboarding_departure',
+    'departure day': 'onboarding_departure', 'expected departure': 'onboarding_departure',
+    'how are you getting to and from the event?': 'transport', 'transport': 'transport',
+    'getting there': 'transport',
+    "if you're driving, would you have extra room?": 'transport_room',
+    'extra room': 'transport_room', 'room in car': 'transport_room',
+    'from where are you leaving to go to the event?': 'transport_from',
+    'leaving from': 'transport_from', 'departure location': 'transport_from',
   };
 
   var APP_KEYS = ['pronouns', 'country', 'languages', 'burn_history', 'has_ticket', 'can_build', 'can_strike'];
-  var ONBOARD_KEYS = ['dietary', 'access_needs', 'allergies', 'sleeping'];
+  var ONBOARD_KEYS = ['dietary', 'access_needs', 'allergies', 'sleeping',
+    'preferred_username', 'preplanning_availability', 'onboarding_arrival', 'onboarding_departure',
+    'transport', 'transport_room', 'transport_from'];
   var HEALTH_KEYS = ['legal_name', 'emergency_contact', 'emergency_phone', 'critical_meds', 'health_insurance'];
   var CORE_KEYS = ['email', 'name', 'playa_name', 'telegram', 'status', 'responsible_hr'];
+
+  // Human-readable labels for the mapping UI
+  var FIELD_LABELS = [
+    { key: 'email',                  label: 'Email',                    note: 'required' },
+    { key: 'name',                   label: 'Name' },
+    { key: 'playa_name',             label: 'Playa Name' },
+    { key: 'telegram',               label: 'Telegram' },
+    { key: 'status',                 label: 'Status' },
+    { key: 'responsible_hr',         label: 'Responsible HR' },
+    { key: 'pronouns',               label: 'Pronouns' },
+    { key: 'country',                label: 'Country' },
+    { key: 'languages',              label: 'Languages' },
+    { key: 'burn_history',           label: 'Burn History' },
+    { key: 'has_ticket',             label: 'Has Ticket' },
+    { key: 'can_build',              label: 'Can Build' },
+    { key: 'can_strike',             label: 'Can Strike' },
+    { key: 'preferred_username',     label: 'Preferred Username' },
+    { key: 'preplanning_availability', label: 'Pre-planning Availability' },
+    { key: 'onboarding_arrival',     label: 'Expected Arrival Day' },
+    { key: 'onboarding_departure',   label: 'Expected Departure Day' },
+    { key: 'transport',              label: 'Transport' },
+    { key: 'transport_room',         label: 'Extra Room in Vehicle' },
+    { key: 'transport_from',         label: 'Departing From' },
+    { key: 'dietary',                label: 'Dietary Restrictions' },
+    { key: 'access_needs',           label: 'Access Needs' },
+    { key: 'allergies',              label: 'Allergies' },
+    { key: 'sleeping',               label: 'Sleeping Arrangements' },
+    { key: 'legal_name',             label: 'Legal Name' },
+    { key: 'emergency_contact',      label: 'Emergency Contact' },
+    { key: 'emergency_phone',        label: 'Emergency Phone' },
+    { key: 'critical_meds',          label: 'Critical Medications' },
+    { key: 'health_insurance',       label: 'Health Insurance' },
+  ];
 
   function parseCSV(text) {
     var lines = text.split(/\r?\n/);
@@ -451,18 +505,29 @@
     });
   }
 
-  function mapCsvRow(rawRow) {
+  // customMapping: { fieldKey: csvColumnHeader } — built from the mapping modal selects.
+  // If omitted, falls back to auto-detection via CSV_COL_MAP.
+  function mapCsvRow(rawRow, customMapping) {
     var row = {}, appData = {}, onboardData = {}, healthData = {};
-    Object.keys(rawRow).forEach(function(csvKey) {
-      var val = (rawRow[csvKey] || '').trim();
+    function assign(fieldKey, val) {
       if (!val) return;
-      var mapped = CSV_COL_MAP[csvKey.toLowerCase().trim()];
-      if (!mapped) return;
-      if (CORE_KEYS.indexOf(mapped) !== -1) { row[mapped] = val; }
-      else if (APP_KEYS.indexOf(mapped) !== -1) { appData[mapped] = val; }
-      else if (ONBOARD_KEYS.indexOf(mapped) !== -1) { onboardData[mapped] = val; }
-      else if (HEALTH_KEYS.indexOf(mapped) !== -1) { healthData[mapped] = val; }
-    });
+      if (CORE_KEYS.indexOf(fieldKey) !== -1) { row[fieldKey] = val; }
+      else if (APP_KEYS.indexOf(fieldKey) !== -1) { appData[fieldKey] = val; }
+      else if (ONBOARD_KEYS.indexOf(fieldKey) !== -1) { onboardData[fieldKey] = val; }
+      else if (HEALTH_KEYS.indexOf(fieldKey) !== -1) { healthData[fieldKey] = val; }
+    }
+    if (customMapping) {
+      Object.keys(customMapping).forEach(function(fieldKey) {
+        var csvCol = customMapping[fieldKey];
+        if (!csvCol) return;
+        assign(fieldKey, (rawRow[csvCol] || '').trim());
+      });
+    } else {
+      Object.keys(rawRow).forEach(function(csvKey) {
+        var mapped = CSV_COL_MAP[csvKey.toLowerCase().trim()];
+        if (mapped) assign(mapped, (rawRow[csvKey] || '').trim());
+      });
+    }
     if (Object.keys(appData).length) row.application_data = appData;
     if (Object.keys(onboardData).length) row.onboarding_data = onboardData;
     if (Object.keys(healthData).length) row.health_data = healthData;
@@ -470,9 +535,10 @@
   }
 
   var pendingImportRows = [];
+  var storedRawRows = [];
 
-  function showImportPreview(rawRows) {
-    var mapped = rawRows.map(mapCsvRow).filter(function(r) { return r.email; });
+  function showImportPreview(rawRows, customMapping) {
+    var mapped = rawRows.map(function(r) { return mapCsvRow(r, customMapping); }).filter(function(r) { return r.email; });
     pendingImportRows = mapped;
 
     var validCount = mapped.length;
@@ -517,11 +583,60 @@
     if (!file) return;
     var reader = new FileReader();
     reader.onload = function(ev) {
-      var rawRows = parseCSV(ev.target.result);
-      showImportPreview(rawRows);
+      storedRawRows = parseCSV(ev.target.result);
+      buildMappingModal(storedRawRows);
     };
     reader.readAsText(file);
     this.value = '';
+  });
+
+  function buildMappingModal(rawRows) {
+    var csvHeaders = rawRows.length ? Object.keys(rawRows[0]) : [];
+    // Build reverse map: fieldKey → best-matching CSV header
+    var autoMatch = {};
+    csvHeaders.forEach(function(h) {
+      var fieldKey = CSV_COL_MAP[h.toLowerCase().trim()];
+      if (fieldKey && !autoMatch[fieldKey]) autoMatch[fieldKey] = h;
+    });
+
+    var tbody = document.getElementById('import-mapping-rows');
+    tbody.innerHTML = '';
+    FIELD_LABELS.forEach(function(f) {
+      var matched = autoMatch[f.key] || '';
+      var tr = document.createElement('tr');
+      var labelCell = '<td>' + JH.esc(f.label) + (f.note ? '<small>' + JH.esc(f.note) + '</small>' : '') + '</td>';
+      var opts = '<option value="">— skip —</option>' + csvHeaders.map(function(h) {
+        return '<option value="' + JH.esc(h) + '"' + (h === matched ? ' selected' : '') + '>' + JH.esc(h) + '</option>';
+      }).join('');
+      var selectCell = '<td><select class="mapping-select' + (matched ? ' matched' : '') + '" data-field="' + JH.esc(f.key) + '">' + opts + '</select></td>';
+      tr.innerHTML = labelCell + selectCell;
+      tbody.appendChild(tr);
+    });
+
+    // Highlight selects as user changes them
+    tbody.querySelectorAll('.mapping-select').forEach(function(sel) {
+      sel.addEventListener('change', function() {
+        this.classList.toggle('matched', !!this.value);
+      });
+    });
+
+    document.getElementById('importMappingOverlay').classList.add('active');
+  }
+
+  document.getElementById('importMappingClose').addEventListener('click', function() {
+    document.getElementById('importMappingOverlay').classList.remove('active');
+  });
+  document.getElementById('import-mapping-cancel').addEventListener('click', function() {
+    document.getElementById('importMappingOverlay').classList.remove('active');
+  });
+
+  document.getElementById('import-mapping-next').addEventListener('click', function() {
+    var customMapping = {};
+    document.querySelectorAll('#import-mapping-rows .mapping-select').forEach(function(sel) {
+      if (sel.value) customMapping[sel.dataset.field] = sel.value;
+    });
+    document.getElementById('importMappingOverlay').classList.remove('active');
+    showImportPreview(storedRawRows, customMapping);
   });
 
   document.getElementById('importClose').addEventListener('click', function() {

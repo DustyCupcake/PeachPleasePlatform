@@ -191,6 +191,26 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="importMappingOverlay">
+  <div class="modal" style="max-width:640px;">
+    <h2>
+      <span>Map CSV Columns</span>
+      <button class="modal-close" id="importMappingClose">&times;</button>
+    </h2>
+    <p style="color:var(--text-muted);font-size:0.83rem;margin:0 0 14px">Match each field to a column in your CSV. Fields pre-filled automatically where column names matched.</p>
+    <div id="import-mapping-body" style="overflow-y:auto;max-height:420px;">
+      <table class="mapping-table">
+        <thead><tr><th>Field</th><th>CSV column</th></tr></thead>
+        <tbody id="import-mapping-rows"></tbody>
+      </table>
+    </div>
+    <div class="status-actions" style="margin-top:16px;">
+      <button id="import-mapping-next" style="background:var(--accent);color:#0a0a0a;border:none;border-radius:6px;padding:0.5rem 1.4rem;font-family:var(--heading);font-size:0.85rem;font-weight:600;cursor:pointer;">Next: Preview →</button>
+      <button id="import-mapping-cancel" style="background:none;border:1px solid var(--border);border-radius:6px;padding:0.5rem 1.2rem;font-family:var(--heading);font-size:0.85rem;cursor:pointer;color:var(--text-muted);">Cancel</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="importOverlay">
   <div class="modal" style="max-width:700px;">
     <h2>
