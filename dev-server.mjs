@@ -1,14 +1,26 @@
 import { createRequire } from 'module';
+import { execSync } from 'child_process';
 const require = createRequire(import.meta.url);
 
 const express = require('express');
 const { config } = require('dotenv');
 const path = require('path');
+const fs = require('fs');
 const { fileURLToPath } = await import('url');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 config({ path: path.join(__dirname, '.env') });
+
+let COMMIT_HASH;
+try { COMMIT_HASH = execSync('git rev-parse --short HEAD', { cwd: __dirname }).toString().trim(); }
+catch { COMMIT_HASH = 'dev'; }
+
+function serveHtml(res, filePath) {
+  const html = fs.readFileSync(filePath, 'utf8').replace(/__COMMIT__/g, COMMIT_HASH);
+  res.setHeader('Content-Type', 'text/html');
+  res.send(html);
+}
 
 const app = express();
 app.use(express.json());
@@ -124,11 +136,18 @@ const rewrites = [
 
 for (const [source, dest] of rewrites) {
   app.get(source, (req, res) => {
-    res.sendFile(path.join(__dirname, dest));
+    serveHtml(res, path.join(__dirname, dest));
   });
 }
 
 // ── Static files ──────────────────────────────────────────────────────────────
+// Inject commit hash into HTML files; serve everything else normally.
+app.use((req, res, next) => {
+  if (!req.path.endsWith('.html')) return next();
+  const filePath = path.join(__dirname, req.path);
+  if (!fs.existsSync(filePath)) return next();
+  serveHtml(res, filePath);
+});
 app.use(express.static(__dirname, { extensions: ['html'] }));
 
 // ── Start ─────────────────────────────────────────────────────────────────────
